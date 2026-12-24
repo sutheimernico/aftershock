@@ -1,0 +1,258 @@
+"""Forecast benchmark on unseen days. Every model sees the same information: events that happened by the snapshot time.
+
+    benchmark.py simulate   run the engine for tree-training, validation and test days (heavy)
+    benchmark.py score      train the tree models, calibrate on August, score September and October -> results/
+
+Days are strictly separated: network constants (fit days) | tree models (other days of the training period) |
+calibration (August) | test (September, October).
+"""
+
+import datetime as dt
+import subprocess
+import sys
+import time
+
+import lightgbm as lgb
+import numpy as np
+import polars as pl
+
+from domino import pack, paths, scoring
+from fit import ENGINE, PACKS, usable
+
+SNAPSHOTS = [7 * 60, 10 * 60 + 30, 14 * 60, 17 * 60, 20 * 60]
+HORIZON, SAMPLES = 150, 100
+OUT = paths.CACHE / "forecasts"
+VARIANTS = {"full": "th", "no_turnarounds": "h", "no_headways": "t", "run_only": "-"}
+KEEP = 4  # one in KEEP events is scored; chosen by position, not by outcome
+BEGAN = time.time()
+
+
+def log(*text: object) -> None:
+    print(f"{time.time() - BEGAN:6.0f}s", *text, flush=True)
+
+
+def packed(split: str) -> list[dt.date]:
+    return sorted(dt.date.fromisoformat(p.stem) for p in (PACKS / split).glob("*.parquet"))
+
+
+def simulate() -> None:
+    for split, days in (("tree", packed("tree")), ("val", usable("val")), ("test", usable("test"))):
+        for variant, features in VARIANTS.items():
+            if variant != "full" and split == "tree":
+                continue
+            target = OUT / variant / split
+            target.mkdir(parents=True, exist_ok=True)
+            files = [PACKS / split / f"{d}.bin" for d in days]
+            times = ",".join(map(str, SNAPSHOTS))
+            subprocess.run(
+                [ENGINE, "forecast", PACKS / "net.bin", target, times, str(HORIZON), str(SAMPLES), features, *files],
+                check=True,
+            )
+            log(split, variant, len(files), "days")
+
+
+def history() -> tuple[pl.DataFrame, pl.DataFrame]:
+    """Usual arrival delay, from fit days only: per train and stop, and per line, place and hour."""
+    columns = ["trip", "seq", "line", "type", "place", "pa", "da", "ca"]
+    seen = pl.concat(pl.scan_parquet(PACKS / "train" / f"{d}.parquet").select(columns) for d in packed("train")).filter(
+        ~pl.col("ca") & pl.col("da").is_not_null()
+    )
+
+    def usual(prefix: str) -> list[pl.Expr]:
+        return [pl.col("da").quantile(q).cast(pl.Float32).alias(f"{prefix}{round(q * 100)}") for q in (0.5, 0.9)]
+
+    by_train = seen.group_by("trip", "seq").agg(*usual("train"), n=pl.len())
+    by_line = seen.group_by("type", "line", "place", hour=pl.col("pa") // 60).agg(*usual("line"))
+    return by_train.filter(pl.col("n") >= 5).collect(engine="streaming"), by_line.collect(engine="streaming")
+
+
+def snapshot_rows(split: str, day, run_min: np.ndarray, variants: list[str]) -> pl.DataFrame:
+    """One row per arrival that lay ahead at a snapshot: truth, what was known then, engine quantiles."""
+    stops = pl.read_parquet(PACKS / split / f"{day}.parquet").with_columns(
+        # Technical minimum of the leg that ends here, capped by the timetable like in the engine.
+        leg_min=pl.Series(run_min[pl.read_parquet(PACKS / split / f"{day}.parquet")["run_class"].to_numpy()] / 10)
+    )
+    stops = stops.with_columns(
+        leg_slack=(pl.col("pa") - pl.col("pd").shift(1) - pl.col("leg_min").shift(1)).clip(0).over("run").fill_null(0),
+        silent=((pl.col("da").fill_null(0) == 0) & (pl.col("dd").fill_null(0) == 0)).all().over("run")
+        & (pl.len().over("run") >= 8),
+    ).with_columns(slack_sum=pl.col("leg_slack").cum_sum().over("run"))
+    parts = []
+    for name in variants:
+        r = pack.load(OUT / name / split / f"{day}.bin")
+        parts.append(
+            pl.DataFrame({"now": r["now"], "index": r["stop"].astype(np.uint32), "arrival": r["arrival"]})
+            .with_columns(
+                *(pl.Series(f"{name}_{q}", r[f"q{q}"] / 10, dtype=pl.Float32) for q in ("10", "25", "50", "75", "90"))
+            )
+            .filter(pl.col("arrival") == 1)
+            .drop("arrival")
+        )
+    rows = parts[0]
+    for other in parts[1:]:
+        rows = rows.join(other, on=["now", "index"])
+    rows = rows.filter((pl.col("index") * 2654435761 % 1000) < 1000 // KEEP)
+
+    known = []
+    for now in SNAPSHOTS:
+        # Last event of every run that happened by `now`, and the first one that had not.
+        events = pl.concat(
+            [
+                stops.select("run", "i", k=pl.lit(0), plan="pa", late="da", off="ca", slack="slack_sum"),
+                stops.select("run", "i", k=pl.lit(1), plan="pd", late="dd", off="cd", slack="slack_sum"),
+            ]
+        ).filter(pl.col("plan").is_not_null() & ~pl.col("off"))
+        past = events.with_columns(at=pl.col("plan") + pl.col("late")).filter(pl.col("at") <= now)
+        last = past.sort("run", "i", "k").group_by("run", maintain_order=True).last()
+        known.append(
+            last.select("run", now=pl.lit(now, pl.Int16), seen="i", seen_late="late", seen_slack="slack", seen_at="at")
+        )
+    return (
+        rows.join(stops, on="index")
+        .filter(~pl.col("ca") & ~pl.col("extra") & ~pl.col("silent") & pl.col("da").is_not_null())
+        .join(pl.concat(known), on=["run", "now"], how="left")
+        .with_columns(
+            day=pl.lit(day),
+            truth=pl.col("da").cast(pl.Float32),
+            ahead=(pl.col("pa") - pl.col("now")).cast(pl.Float32),
+            running=pl.col("seen").is_not_null(),
+            late=pl.col("seen_late").fill_null(0).cast(pl.Float32),
+            stops_ahead=(pl.col("i") - pl.col("seen").fill_null(0)).cast(pl.Float32),
+            slack_ahead=(pl.col("slack_sum") - pl.col("seen_slack").fill_null(0)).cast(pl.Float32),
+            since=(pl.col("now") - pl.col("seen_at")).fill_null(-1).cast(pl.Float32),
+            weekday=pl.lit(day.weekday(), pl.Float32),
+            hour=pl.col("pa") / 60,
+        )
+        .select(
+            "day", "now", "index", "run", "trip", "seq", "type", "line", "place", "cat", "pa", "truth", "ahead",
+            "running", "late", "stops_ahead", "slack_ahead", "since", "weekday", "hour",
+            *(c for c in rows.columns if c not in ("now", "index")),
+        )
+    )  # fmt: skip
+
+
+OWN = [
+    "cat", "ahead", "running", "late", "stops_ahead", "slack_ahead", "since", "weekday", "hour",
+    "train50", "train90", "line50", "line90",
+]  # fmt: skip
+
+
+def with_history(rows: pl.DataFrame, by_train: pl.DataFrame, by_line: pl.DataFrame) -> pl.DataFrame:
+    return (
+        rows.with_columns(h=pl.col("pa") // 60)
+        .join(by_train, on=["trip", "seq"], how="left")
+        .join(by_line, left_on=["type", "line", "place", "h"], right_on=["type", "line", "place", "hour"], how="left")
+        .with_columns(usual=pl.coalesce("train50", "line50").fill_null(1.0))
+    )
+
+
+def matrix(rows: pl.DataFrame, features: list[str]) -> np.ndarray:
+    return rows.select(pl.col(features).cast(pl.Float32)).to_numpy()
+
+
+def train_trees(rows: pl.DataFrame, features: list[str]) -> list[lgb.Booster]:
+    data = lgb.Dataset(matrix(rows, features), rows["truth"].to_numpy(), feature_name=features, free_raw_data=False)
+    base = {
+        "objective": "quantile", "learning_rate": 0.08, "num_leaves": 127, "min_data_in_leaf": 300,
+        "feature_fraction": 0.8, "bagging_fraction": 0.7, "bagging_freq": 1, "verbose": -1, "num_threads": 8, "seed": 1,
+    }  # fmt: skip
+    return [lgb.train(base | {"alpha": float(a)}, data, 300) for a in scoring.LEVELS]
+
+
+def score() -> None:
+    run_min = pack.load(PACKS / "net.bin")["run_min"].astype(float)
+    by_train, by_line = history()
+    log("history of", by_train.height, "train stops")
+    everything = {"tree": ["full"], "val": list(VARIANTS), "test": list(VARIANTS)}
+    days = {"tree": packed("tree"), "val": usable("val"), "test": usable("test")}
+    rows = {
+        split: with_history(
+            pl.concat(snapshot_rows(split, d, run_min, everything[split]) for d in days[split]), by_train, by_line
+        )
+        for split in days
+    }
+    for split, table in rows.items():
+        log(split, len(days[split]), "days", table.height, "events")
+
+    quantile_columns = lambda name: [f"{name}_{q}" for q in ("10", "25", "50", "75", "90")]  # noqa: E731
+    network = OWN + quantile_columns("full")
+    trees = {"trees": (OWN, train_trees(rows["tree"], OWN)), "hybrid": (network, train_trees(rows["tree"], network))}
+    log("trees trained")
+
+    def predict(table: pl.DataFrame) -> dict[str, np.ndarray]:
+        flat = lambda column: np.repeat(table[column].to_numpy()[:, None], 5, 1)  # noqa: E731
+        out = {"persistence": flat("late"), "historical_median": flat("usual")}
+        for name in VARIANTS:
+            out[f"network_{name}"] = table.select(quantile_columns(name)).to_numpy()
+        for name, (features, models) in trees.items():
+            x = matrix(table, features)
+            out[name] = np.stack([m.predict(x) for m in models], 1)
+        return out
+
+    def groups(table: pl.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+        horizon = scoring.horizon_of(table["ahead"].to_numpy())
+        late = np.digitize(table["late"].to_numpy(), [3, 10]) + 3 * table["running"].to_numpy()
+        return horizon, horizon * 10 + late
+
+    val, test = rows["val"], rows["test"]
+    _, val_group = groups(val)
+    horizon, test_group = groups(test)
+    raw_val, raw_test = predict(val), predict(test)
+    truth_val, truth = val["truth"].to_numpy(), test["truth"].to_numpy()
+    day = test["day"].cast(pl.String).to_numpy()
+    calibrated = {
+        name: scoring.apply_shifts(raw_test[name], test_group, scoring.fit_shifts(truth_val, q, val_group))
+        for name, q in raw_val.items()
+    }
+    log("calibrated")
+
+    slices = {
+        "all": np.ones(len(truth), bool),
+        "running": test["running"].to_numpy(),
+        "running_late_5": test["running"].to_numpy() & (test["late"].to_numpy() >= 5),
+        "not_started": ~test["running"].to_numpy(),
+        "not_started_turnaround_at_risk": ~test["running"].to_numpy()
+        & (test["full_50"].to_numpy() - test["no_turnarounds_50"].to_numpy() >= 2),
+        "long_distance": test["cat"].to_numpy() == 0,
+    }
+    table = []
+    for slice_name, chosen in slices.items():
+        for h in scoring.HORIZONS:
+            pick = chosen & (horizon == h)
+            if pick.sum() < 200:
+                continue
+            for name, q in calibrated.items():
+                t, p = truth[pick], q[pick]
+                error = np.abs(t - p[:, 2])
+                row = {
+                    "slice": slice_name, "horizon": h, "model": name, "events": int(pick.sum()),
+                    "mae": error.mean(), "pinball": scoring.pinball(t, p).mean(),
+                    "coverage80": ((t >= p[:, 0]) & (t <= p[:, 4])).mean(), "width80": (p[:, 4] - p[:, 0]).mean(),
+                    "mae_uncalibrated": np.abs(t - raw_test[name][pick][:, 2]).mean(),
+                    "coverage80_uncalibrated": (
+                        (t >= raw_test[name][pick][:, 0]) & (t <= raw_test[name][pick][:, 4])
+                    ).mean(),
+                }  # fmt: skip
+                if name != "trees":
+                    reference = calibrated["trees"][pick]
+                    row["pinball_vs_trees_low"], row["pinball_vs_trees_high"] = scoring.day_bootstrap(
+                        scoring.pinball(t, p), scoring.pinball(t, reference), day[pick]
+                    )
+                table.append(row)
+    result = pl.DataFrame(table).with_columns(pl.selectors.float().round(4))
+    result.write_csv(paths.RESULTS / "benchmark.csv")
+    pl.Config.set_tbl_rows(200)
+    print(result.filter(pl.col("slice") == "all").select("horizon", "model", "mae", "pinball", "coverage80", "width80"))
+    test.select("day", "now", "index", "truth", "ahead").with_columns(
+        *(pl.Series(f"hybrid_{k}", calibrated["hybrid"][:, i]) for i, k in enumerate(("10", "25", "50", "75", "90"))),
+        *(pl.Series(f"trees_{k}", calibrated["trees"][:, i]) for i, k in enumerate(("10", "25", "50", "75", "90"))),
+        *(
+            pl.Series(f"net_{k}", calibrated["network_full"][:, i])
+            for i, k in enumerate(("10", "25", "50", "75", "90"))
+        ),
+    ).write_parquet(paths.CACHE / "test_predictions.parquet")
+    log("done")
+
+
+if __name__ == "__main__":
+    {"simulate": simulate, "score": score}[sys.argv[1]]()
