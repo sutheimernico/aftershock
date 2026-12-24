@@ -32,12 +32,45 @@ def spread(days: list, count: int) -> list:
     return [days[i] for i in np.linspace(0, len(days) - 1, count).round().astype(int)]
 
 
+def fit_noise() -> None:
+    """Let the engine explain the packed training days and store what it cannot explain as residual tables."""
+    residual_dir = paths.CACHE / "residuals"
+    residual_dir.mkdir(exist_ok=True)
+    files = sorted((PACKS / "train").glob("*.bin"))
+    subprocess.run([ENGINE, "residuals", PACKS / "net.bin", residual_dir, *files], check=True)
+    parts = []
+    for file in files:
+        r = pack.load(residual_dir / file.name)
+        stops = pl.read_parquet(file.with_suffix(".parquet"), columns=["run_class", "dwell_class"])
+        at, arrival = r["stop"], r["arrival"] == 1
+        # An arrival is explained by the leg that leads to it, which belongs to the stop before.
+        group = np.where(arrival, stops["run_class"].to_numpy()[at - 1], stops["dwell_class"].to_numpy()[at])
+        parts.append((arrival, group, r["before"] >= 30, np.where(r["behind"] == 1, 0, r["residual"])))
+    arrival, group, late, residual = (np.concatenate(c) for c in zip(*parts, strict=True))
+    pools = np.load(paths.MODEL / "pools.npz")
+    of, stacked = {}, {}
+    for name, rows in (("run", arrival), ("dwell", ~arrival)):
+        of[name], stacked[name] = noise.fit(
+            group[rows], pools[name][group[rows]], late[rows], residual[rows], pools[name]
+        )
+    net = pack.load(PACKS / "net.bin") | {
+        "run_noise": of["run"],
+        "dwell_noise": (of["dwell"] + len(stacked["run"])).astype(np.uint16),
+        "noise": np.concatenate([stacked["run"], stacked["dwell"]]).ravel(),
+    }
+    pack.save(PACKS / "net.bin", net)
+    print(len(residual), "residuals,", {k: len(v) for k, v in stacked.items()}, "tables")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--train-days", type=int, default=120)
     parser.add_argument("--noise-days", type=int, default=48)
     parser.add_argument("--tree-days", type=int, default=40)
+    parser.add_argument("--noise-only", action="store_true", help="refit the residual tables on existing packs")
     args = parser.parse_args()
+    if args.noise_only:
+        return fit_noise()
     began = time.time()
 
     def log(*text: object) -> None:
@@ -101,7 +134,7 @@ def main() -> None:
         "unused_slack": unused,
         "run_noise": np.zeros(encoder.run_classes, np.uint16),
         "dwell_noise": np.zeros(encoder.dwell_classes, np.uint16),
-        "noise": np.zeros(42, np.int16),
+        "noise": np.zeros(2 * noise.BINS, np.int16),
     }
     pack.save(PACKS / "net.bin", encoder.net_arrays(fitted))
 
@@ -139,40 +172,15 @@ def main() -> None:
             )
         log(split, len(days), "days packed")
 
-    residual_dir = paths.CACHE / "residuals"
-    residual_dir.mkdir(exist_ok=True)
-    noise_days = [str(PACKS / "train" / f"{d}.bin") for d in chosen["train"]]
-    subprocess.run([ENGINE, "residuals", PACKS / "net.bin", residual_dir, *noise_days], check=True)
-    parts = []
-    for day in chosen["train"]:
-        r = pack.load(residual_dir / f"{day}.bin")
-        stops = pl.read_parquet(PACKS / "train" / f"{day}.parquet", columns=["run_class", "dwell_class", "i"])
-        at = r["stop"]
-        arrival = r["arrival"] == 1
-        # An arrival is explained by the leg that leads to it, which belongs to the stop before.
-        group = np.where(arrival, stops["run_class"].to_numpy()[at - 1], stops["dwell_class"].to_numpy()[at])
-        parts.append((arrival, group, r["before"] >= 30, np.where(r["behind"] == 1, 0, r["residual"])))
-    arrival, group, late, residual = (np.concatenate(c) for c in zip(*parts, strict=True))
-    log(len(residual), "residuals from", len(noise_days), "days")
-
-    planned = run_min.astype(int)  # pool by category and length of the run
-    run_cat = np.concatenate([[0, 1, 2], rows_of_class["cat"].to_numpy()])
-    run_pool = run_cat * 5 + np.digitize(planned, [20, 40, 80, 200])
+    planned = np.digitize(run_min.astype(int), [20, 40, 80, 200])  # pool by category and length of the run
+    run_pool = np.concatenate([[0, 1, 2], rows_of_class["cat"].to_numpy()]) * 5 + planned
     dwell_pool = np.concatenate([[0, 1, 2], np.arange(encoder.dwell_classes - 3) % 3 + 3])
-    run_of, run_tables = noise.fit(group[arrival], run_pool[group[arrival]], late[arrival], residual[arrival], run_pool)
-    dwell_of, dwell_tables = noise.fit(
-        group[~arrival], dwell_pool[group[~arrival]], late[~arrival], residual[~arrival], dwell_pool
-    )
-    fitted |= {
-        "run_noise": run_of,
-        "dwell_noise": (dwell_of + len(run_tables)).astype(np.uint16),
-        "noise": np.concatenate([run_tables, dwell_tables]).ravel(),
-    }
-    pack.save(PACKS / "net.bin", encoder.net_arrays(fitted))
-    log(len(run_tables), "run tables,", len(dwell_tables), "dwell tables")
+    np.savez(paths.MODEL / "pools.npz", run=run_pool, dwell=dwell_pool)
+    fit_noise()
+    log("residual tables written")
     summary = {
         "train_days": [str(d) for d in train],
-        "noise_days": len(noise_days),
+        "noise_days": len(chosen["train"]),
         "sections_with_headway": int((headway > 0).sum()),
         "directed_sections": len(headway),
         "turn_minutes": {str(k): round(v, 1) for k, v in turn.items()},

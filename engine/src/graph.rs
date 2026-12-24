@@ -7,8 +7,13 @@ pub const MINUTE: i32 = 10;
 pub const NEVER: i32 = i32::MIN;
 pub const NO_SECTION: u32 = u32::MAX;
 pub const NO_NODE: u32 = u32::MAX;
-/// Quantile levels per residual table: 0, 1/20, ... 1.
-pub const LEVELS: usize = 21;
+/// Probability edges of the residual bins, denser in the upper tail where the large delays are.
+pub const EDGES: [f32; LEVELS + 1] = [
+    0.0, 0.005, 0.02, 0.05, 0.1, 0.17, 0.25, 0.33, 0.41, 0.5, 0.58, 0.66, 0.74, 0.81, 0.87, 0.91, 0.94, 0.96, 0.975,
+    0.985, 0.992, 0.996, 0.998, 0.9992, 1.0,
+];
+/// Bins per residual table. A table holds the mean of every bin, so sampling keeps the mean of the data exactly.
+pub const LEVELS: usize = 24;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -33,7 +38,7 @@ pub struct Net {
     pub run_noise: Vec<u16>,
     pub dwell_min: Vec<u16>,
     pub dwell_noise: Vec<u16>,
-    /// Residual quantiles: `[table][on time | late][level]`.
+    /// Residual bin means: `[table][on time | late][bin]`.
     pub noise: Vec<i16>,
     pub places: usize,
     /// Learned spread of timetable slack that late trains leave unused, in 1/256.

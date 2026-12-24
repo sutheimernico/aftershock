@@ -1,4 +1,4 @@
-"""Residual tables: what the constraints of the network leave unexplained, as quantiles.
+"""Residual tables: what the constraints of the network leave unexplained, as binned distributions.
 
 Two regimes per table, because a late train behaves differently from one that runs to the timetable.
 """
@@ -7,17 +7,26 @@ from dataclasses import dataclass
 
 import numpy as np
 
-LEVELS = np.linspace(0, 1, 21)
+# Probability edges of the bins; keep in step with engine/src/graph.rs.
+EDGES = np.array(
+    [0.0, 0.005, 0.02, 0.05, 0.1, 0.17, 0.25, 0.33, 0.41, 0.5, 0.58, 0.66, 0.74, 0.81, 0.87, 0.91, 0.94, 0.96, 0.975]
+    + [0.985, 0.992, 0.996, 0.998, 0.9992, 1.0]
+)
+BINS = len(EDGES) - 1
 MIN_SAMPLES = 300
 
 
-def quantiles(values: np.ndarray) -> np.ndarray:
-    """21 quantiles in tenths of a minute. The two ends are the 0.1 % and 99.9 % points, not the extremes."""
-    levels = LEVELS.copy()
-    levels[0], levels[-1] = 0.001, 0.999
-    # Reports are whole minutes; spreading them over the minute gives a continuous distribution.
-    jitter = (np.arange(len(values)) * 0.6180339887 % 1 - 0.5) * 10
-    return np.round(np.quantile(values + jitter, levels)).astype(np.int16)
+def bin_means(values: np.ndarray) -> np.ndarray:
+    """Mean of every probability bin, in tenths of a minute. Sampling bins keeps the mean of the data exactly.
+
+    Interpolating between quantiles instead would invent delay in the thin upper tail, at every stop again.
+    """
+    ordered = np.sort(values.astype(np.float64))
+    total = np.concatenate([[0], np.cumsum(ordered)])
+    at = EDGES * len(ordered)
+    whole = np.minimum(at.astype(int), len(ordered) - 1)
+    below = total[whole] + (at - whole) * ordered[whole]
+    return np.round(np.diff(below) / np.diff(at)).astype(np.int16)
 
 
 @dataclass
@@ -29,8 +38,8 @@ class NoiseTables:
         thin = [len(on_time) < MIN_SAMPLES, len(late) < MIN_SAMPLES]
         if fallback is not None and all(thin):
             return fallback
-        spare = self.tables[fallback] if fallback is not None else np.zeros((2, len(LEVELS)), np.int16)
-        rows = [spare[i] if thin[i] else quantiles(v) for i, v in enumerate((on_time, late))]
+        spare = self.tables[fallback] if fallback is not None else np.zeros((2, BINS), np.int16)
+        rows = [spare[i] if thin[i] else bin_means(v) for i, v in enumerate((on_time, late))]
         self.tables.append(np.stack(rows))
         return len(self.tables) - 1
 

@@ -83,6 +83,6 @@ fn more_noise_gives_wider_bands() {
     net.noise = (0..2 * LEVELS).map(|i| (i % LEVELS) as i16 * 5).collect();
     let f = Forecaster::new(&day, &net).run(4805, 900, 200, ALL, 9);
     let width = |i| f.quantile(i, 0.9) - f.quantile(i, 0.1);
-    assert!(width(0) > 60);
+    assert!(width(0) > 40);
     assert!(f.quantile(f.nodes.len() - 1, 0.5) > f.quantile(0, 0.5), "delays accumulate");
 }

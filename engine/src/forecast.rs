@@ -1,7 +1,7 @@
 //! Monte Carlo forecast from a moment of the day, using only what had happened by then.
 
 use crate::base::{Adjacency, nodes_of};
-use crate::graph::{Day, Kind, LEVELS, MINUTE, NEVER, NO_NODE, NO_SECTION, Net};
+use crate::graph::{Day, EDGES, Kind, LEVELS, MINUTE, NEVER, NO_NODE, NO_SECTION, Net};
 use crate::queue::BucketQueue;
 use crate::whatif::{hash, mix};
 
@@ -45,25 +45,13 @@ fn uniform(x: u64) -> f32 {
     (x >> 40) as f32 / (1u64 << 24) as f32
 }
 
-/// Inverse of the piecewise linear quantile function.
+/// Probability that a residual from this table is at most `value`.
 fn level_of(table: &[i16], value: i32) -> f32 {
-    if value < table[0] as i32 {
-        return 0.0;
-    }
-    for i in 1..LEVELS {
-        let (a, b) = (table[i - 1] as i32, table[i] as i32);
-        if value < b {
-            return (i as f32 - 1.0 + (value - a) as f32 / (b - a) as f32) / (LEVELS - 1) as f32;
-        }
-    }
-    1.0
+    EDGES[table.partition_point(|&t| t as i32 <= value)]
 }
 
 fn quantile(table: &[i16], level: f32) -> i32 {
-    let at = level * (LEVELS - 1) as f32;
-    let i = (at as usize).min(LEVELS - 2);
-    let (a, b) = (table[i] as f32, table[i + 1] as f32);
-    (a + (b - a) * (at - i as f32)).round() as i32
+    table[EDGES[1..LEVELS].partition_point(|&e| e <= level)] as i32
 }
 
 impl<'a> Forecaster<'a> {
@@ -287,7 +275,7 @@ impl<'a> Forecaster<'a> {
         }
         // It has not happened yet, so only the part of the distribution after `now` is left.
         let passed = level_of(table, now - ready);
-        if passed < 0.995 {
+        if passed < 0.999 {
             let at = ready + quantile(table, passed + (1.0 - passed) * u);
             return at.max(now + 1);
         }
@@ -313,10 +301,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn quantile_and_level_are_inverse() {
+    fn sampling_a_table_keeps_its_mean_and_levels_invert() {
         let table: Vec<i16> = (0..LEVELS as i16).map(|i| i * i - 20).collect();
-        for value in [-20, -10, 0, 55, 200, 379] {
-            assert!((quantile(&table, level_of(&table, value)) - value).abs() <= 1, "{value}");
+        let exact: f32 = table.iter().zip(EDGES.windows(2)).map(|(&t, e)| t as f32 * (e[1] - e[0])).sum();
+        let sampled = (0..100_000).map(|i| quantile(&table, i as f32 / 1e5) as f32).sum::<f32>() / 1e5;
+        assert!((exact - sampled).abs() < 0.05, "{exact} {sampled}");
+        for (i, &t) in table.iter().enumerate() {
+            assert_eq!(level_of(&table, t as i32), EDGES[i + 1]);
         }
         assert_eq!(level_of(&table, -500), 0.0);
         assert_eq!(level_of(&table, 5000), 1.0);
