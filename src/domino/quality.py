@@ -55,9 +55,7 @@ def judge_days(shares: pl.DataFrame) -> pl.DataFrame:
             bad_hours=(pl.col("excess") > MAX_EXCESS).sum(),
         )
         .with_columns(
-            usable=(pl.col("bad_hours") == 0)
-            & (pl.col("stops") >= MIN_STOPS)
-            & (pl.col("hours") == len(DAY_HOURS))
+            usable=(pl.col("bad_hours") == 0) & (pl.col("stops") >= MIN_STOPS) & (pl.col("hours") == len(DAY_HOURS))
         )
         .sort("day")
     )

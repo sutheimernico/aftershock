@@ -84,17 +84,15 @@ def ingest_month(path: Path, out: Path) -> list[dt.date]:
     planned = pl.coalesce("departure_planned_time", "arrival_planned_time")
     for lo, hi in ((-2, 10), (10, 20), (20, 33)):
         window = (first + dt.timedelta(days=lo), first + dt.timedelta(days=hi))
-        chunk = day_table(
-            lazy.filter(planned.is_between(window[0], window[1] + dt.timedelta(days=1)))
-        ).collect()
+        chunk = day_table(lazy.filter(planned.is_between(window[0], window[1] + dt.timedelta(days=1)))).collect()
         for (day,), table in chunk.partition_by("day", as_dict=True).items():
             if not (window[0].date() <= day < window[1].date()):
                 continue
             target = out / f"{day}.parquet"
             if target.exists():
-                table = pl.concat(
-                    [pl.read_parquet(target), table], how="vertical_relaxed"
-                ).unique(["day", "trip", "start", "seq"], keep="first")
+                table = pl.concat([pl.read_parquet(target), table], how="vertical_relaxed").unique(
+                    ["day", "trip", "start", "seq"], keep="first"
+                )
             table.sort("trip", "start", "seq").write_parquet(target)
             written.append(day)
     return sorted(set(written))

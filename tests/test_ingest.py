@@ -40,10 +40,7 @@ def test_buses_and_malformed_ids_are_dropped():
 
 
 def shares_for(day, zero_at=None):
-    return [
-        {"day": day, "hour": h, "zero": 0.9 if h == zero_at else 0.3, "stops": 25_000}
-        for h in quality.DAY_HOURS
-    ]
+    return [{"day": day, "hour": h, "zero": 0.9 if h == zero_at else 0.3, "stops": 25_000} for h in quality.DAY_HOURS]
 
 
 def test_day_with_a_reporting_hole_is_rejected():
