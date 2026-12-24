@@ -1,0 +1,13 @@
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.env
+.env.*
+!.env.example
+# Raw third-party data and regenerable intermediates, never committed
+.cache/
+target/
+node_modules/
+web/dist/
+web/test-results/
