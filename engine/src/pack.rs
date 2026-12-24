@@ -77,22 +77,22 @@ impl<'a> Pack<'a> {
 
     pub fn i16s(&self, name: &str) -> Result<Vec<i16>, String> {
         let data = self.get(name, Kind::I16)?;
-        Ok(data.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect())
+        Ok(data.as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes(*c)).collect())
     }
 
     pub fn u16s(&self, name: &str) -> Result<Vec<u16>, String> {
         let data = self.get(name, Kind::U16)?;
-        Ok(data.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect())
+        Ok(data.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect())
     }
 
     pub fn i32s(&self, name: &str) -> Result<Vec<i32>, String> {
         let data = self.get(name, Kind::I32)?;
-        Ok(data.chunks_exact(4).map(|c| i32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect())
+        Ok(data.as_chunks::<4>().0.iter().map(|c| i32::from_le_bytes(*c)).collect())
     }
 
     pub fn f32s(&self, name: &str) -> Result<Vec<f32>, String> {
         let data = self.get(name, Kind::F32)?;
-        Ok(data.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect())
+        Ok(data.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes(*c)).collect())
     }
 }
 
