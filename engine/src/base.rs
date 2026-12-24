@@ -71,6 +71,8 @@ pub struct Base {
     /// Nodes that claim a section, sorted by section and time.
     pub claims: Vec<u32>,
     pub claim_first: Vec<u32>,
+    /// Events of every place in order of time.
+    pub at_place: Adjacency,
     /// Position of a claiming node in `claims`.
     pub claim_at: Vec<u32>,
 }
@@ -97,6 +99,7 @@ impl Base {
             claims: Vec::new(),
             claim_first: Vec::new(),
             claim_at: vec![NO_NODE; n],
+            at_place: Adjacency::new(0, std::iter::empty()),
             alive,
         };
         base.chain_runs(day);
@@ -107,6 +110,12 @@ impl Base {
         }
         base.sort_claims(day, net);
         base.ready_at = base.time.clone();
+        let mut by_time: Vec<u32> = (0..n as u32).filter(|&i| base.alive[i as usize]).collect();
+        by_time.sort_unstable_by_key(|&i| (base.time[i as usize], i));
+        base.at_place = Adjacency::new(net.places, by_time.iter().map(|&i| day.place[i as usize] as u32));
+        for item in &mut base.at_place.items {
+            *item = by_time[*item as usize];
+        }
         for section in 0..net.headway.len() {
             let headway = net.headway[section] as i32;
             let range = base.claim_first[section] as usize..base.claim_first[section + 1] as usize;
@@ -125,7 +134,8 @@ impl Base {
                 }
                 let unforced = base.ready(day, node, &base.time, 0);
                 // First ready, first served: it only queued if it was ready after the train ahead.
-                let queued = base.time[node] > unforced && unforced > base.ready_at[ahead];
+                let soft = base.links_in.of(node).iter().any(|&l| day.links[l as usize].patience != i32::MAX);
+                let queued = !soft && base.time[node] > unforced && unforced > base.ready_at[ahead];
                 base.behind[node] = headway > 0 && gap <= headway + HEADWAY_TOLERANCE && queued;
                 if base.behind[node] {
                     base.ready_at[node] = unforced;

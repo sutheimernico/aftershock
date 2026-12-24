@@ -2,11 +2,12 @@ mod common;
 use common::*;
 use domino_engine::base::Cause;
 use domino_engine::graph::NO_SECTION;
+use domino_engine::reference::Reference;
 use domino_engine::whatif::{Closure, Draw, Target, WhatIf};
 
 fn delay(w: &World, sim: &WhatIf, stop: usize) -> i32 {
     let n = w.day.stop_dep[stop] as usize;
-    (sim.time[n] - w.day.planned[n]) / 10
+    (sim.time_of(&w.base, n) - w.day.planned[n]) / 10
 }
 
 #[test]
@@ -17,7 +18,8 @@ fn rerun_without_effect_reproduces_the_real_day_for_every_draw() {
         for draw in 0..6 {
             let nothing = Closure { target: Target::Place(0), from: 0, until: 0 };
             sim.run(&w.day, &w.net, &w.base, &[nothing], Draw { seed: draw });
-            let off = (0..w.day.len()).filter(|&n| w.base.alive[n] && sim.time[n] != w.base.time[n]).count();
+            let off =
+                (0..w.day.len()).filter(|&n| w.base.alive[n] && sim.time_of(&w.base, n) != w.base.time[n]).count();
             assert_eq!(off, 0, "world {seed}, draw {draw}");
         }
     }
@@ -32,11 +34,14 @@ fn nothing_happens_before_the_closure_and_nobody_moves_inside_it() {
         sim.run(&w.day, &w.net, &w.base, &[closure], Draw { seed });
         for n in (0..w.day.len()).filter(|&n| w.base.alive[n]) {
             if w.base.time[n] < 4500 {
-                assert_eq!(sim.time[n], w.base.time[n]);
+                assert_eq!(sim.time_of(&w.base, n), w.base.time[n]);
             }
-            assert!(w.day.place[n] != 2 || !(4500..4900).contains(&sim.time[n]));
+            assert!(w.day.place[n] != 2 || !(4500..4900).contains(&sim.time_of(&w.base, n)));
             let prev = w.base.prev[n];
-            assert!(prev == u32::MAX || sim.time[n] >= sim.time[prev as usize], "time runs backwards");
+            assert!(
+                prev == u32::MAX || sim.time_of(&w.base, n) >= sim.time_of(&w.base, prev as usize),
+                "time runs backwards"
+            );
         }
     }
 }
@@ -50,8 +55,8 @@ fn slack_absorbs_delay_and_the_rest_arrives() {
     sim.run(&w.day, &w.net, &w.base, &[closure], Draw { seed: 0 });
     assert_eq!([1, 2, 3].map(|s| delay(&w, &sim, s)), [30, 27, 24]);
     let n = w.day.stop_dep[1] as usize;
-    assert_eq!(sim.cause[n], Cause::Closure);
-    assert_eq!(sim.cause[w.day.stop_arr[2] as usize], Cause::Run);
+    assert_eq!(sim.cause_of(&w.day, &w.base, n).0, Cause::Closure);
+    assert_eq!(sim.cause_of(&w.day, &w.base, w.day.stop_arr[2] as usize).0, Cause::Run);
 }
 
 #[test]
@@ -61,7 +66,7 @@ fn queue_behind_a_closure_leaves_in_order_and_spaced() {
     let mut sim = WhatIf::new(&w.day, &w.net);
     let closure = Closure { target: Target::Section(1), from: 6100, until: 6500 };
     sim.run(&w.day, &w.net, &w.base, &[closure], Draw { seed: 0 });
-    let left: Vec<_> = (0..5).map(|r| sim.time[w.day.stop_dep[r * 3 + 1] as usize]).collect();
+    let left: Vec<_> = (0..5).map(|r| sim.time_of(&w.base, w.day.stop_dep[r * 3 + 1] as usize)).collect();
     assert_eq!(left, [6500, 6530, 6560, 6590, 6620]);
 }
 
@@ -91,7 +96,7 @@ fn connection_waits_but_not_forever() {
         sim.run(&w.day, &w.net, &w.base, &[closure], Draw { seed: 0 });
         let n = w.day.stop_dep[3] as usize;
         assert_eq!(delay(&w, &sim, 3), expected, "closure until {until}");
-        assert_eq!(sim.cause[n], Cause::Connection);
+        assert_eq!(sim.cause_of(&w.day, &w.base, n).0, Cause::Connection);
     }
 }
 
@@ -104,7 +109,7 @@ fn trains_keep_their_distance_in_the_rerun() {
         sim.run(&w.day, &w.net, &w.base, &[closure], Draw { seed: 0 });
         let mut claims: Vec<_> = (0..w.day.len())
             .filter(|&n| w.base.alive[n] && w.day.section[n] != NO_SECTION)
-            .map(|n| (w.day.section[n], sim.time[n], n))
+            .map(|n| (w.day.section[n], sim.time_of(&w.base, n), n))
             .collect();
         claims.sort_unstable();
         for pair in claims.windows(2) {
@@ -116,4 +121,29 @@ fn trains_keep_their_distance_in_the_rerun() {
             }
         }
     }
+}
+
+/// The incremental engine must give the same answer as rerunning the whole day.
+#[test]
+fn incremental_equals_full_rerun() {
+    let mut moved = 0;
+    for seed in 0..400 {
+        let w = random_world(seed);
+        let (mut fast, mut full) = (WhatIf::new(&w.day, &w.net), Reference::new(&w.day, &w.net));
+        for (i, target) in
+            [Target::Place(2), Target::Section(3), Target::Place(0), Target::Place(5)].into_iter().enumerate()
+        {
+            let from = 3300 + (seed as i32 * 37) % 3000;
+            let closure = Closure { target, from, until: from + 50 + (seed as i32 * 13) % 700 };
+            let draw = Draw { seed: seed * i as u64 };
+            fast.run(&w.day, &w.net, &w.base, &[closure], draw);
+            full.run(&w.day, &w.net, &w.base, &[closure], draw);
+            for n in (0..w.day.len()).filter(|&n| w.base.alive[n]) {
+                let (a, b) = (fast.time_of(&w.base, n), full.time[n]);
+                assert_eq!(a, b, "world {seed} {closure:?} {draw:?}: node {n}, really at {}", w.base.time[n]);
+                moved += (b != w.base.time[n]) as usize;
+            }
+        }
+    }
+    assert!(moved > 50_000, "the comparison needs real consequences, got {moved}");
 }

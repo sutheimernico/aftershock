@@ -4,6 +4,7 @@ use domino_engine::base::{Base, residuals};
 use domino_engine::forecast::{Features, Forecaster};
 use domino_engine::graph::{Day, Kind, MINUTE, Net};
 use domino_engine::pack::Writer;
+use domino_engine::reference::Reference;
 use domino_engine::whatif::{Closure, Draw, Target, WhatIf};
 use std::time::Instant;
 
@@ -109,7 +110,7 @@ fn run(args: &[String]) -> Result<(), String> {
             for seed in 0..draws.max(1) {
                 sim.run(&day, &net, &base, &[Closure { target, from, until }], Draw { seed });
                 for (row, &n) in extra.iter_mut().zip(&nodes) {
-                    row.push((sim.time[n] - base.time[n]).clamp(-30000, 30000) as i16);
+                    row.push((sim.time_of(&base, n) - base.time[n]).clamp(-30000, 30000) as i16);
                 }
             }
             for row in &mut extra {
@@ -133,24 +134,39 @@ fn run(args: &[String]) -> Result<(), String> {
             let parsed = began.elapsed();
             let base = Base::new(&day, &net);
             let explained = began.elapsed() - parsed;
-            let mut sim = WhatIf::new(&day, &net);
-            let target = Target::Place(number(&args[3])?);
-            let mut spent = Vec::new();
-            for seed in 0..30 {
-                let start = Instant::now();
-                let closure = Closure { target, from: 480 * MINUTE, until: 510 * MINUTE };
-                sim.run(&day, &net, &base, &[closure], Draw { seed });
-                spent.push(start.elapsed().as_secs_f64() * 1e3);
+            let id = number(&args[3])?;
+            let closure = Closure { target: Target::Place(id), from: 480 * MINUTE, until: 510 * MINUTE };
+            let (mut fast, mut full) = (WhatIf::new(&day, &net), Reference::new(&day, &net));
+            let millis = |job: &mut dyn FnMut(u64)| {
+                let mut spent: Vec<f64> = (0..21)
+                    .map(|seed| {
+                        let start = Instant::now();
+                        job(seed);
+                        start.elapsed().as_secs_f64() * 1e3
+                    })
+                    .collect();
+                spent.sort_by(f64::total_cmp);
+                (spent[10], spent[20])
+            };
+            let (full_ms, full_worst) = millis(&mut |seed| full.run(&day, &net, &base, &[closure], Draw { seed }));
+            let (fast_ms, fast_worst) = millis(&mut |seed| fast.run(&day, &net, &base, &[closure], Draw { seed }));
+            let alive: Vec<usize> = (0..day.len()).filter(|&n| base.alive[n]).collect();
+            let mut different = 0;
+            for seed in 0..5 {
+                fast.run(&day, &net, &base, &[closure], Draw { seed });
+                full.run(&day, &net, &base, &[closure], Draw { seed });
+                different += alive.iter().filter(|&&n| fast.time_of(&base, n) != full.time[n]).count();
             }
-            spent.sort_by(f64::total_cmp);
-            let nothing = Closure { target, from: 0, until: 0 };
-            sim.run(&day, &net, &base, &[nothing], Draw { seed: 0 });
-            let alive = base.alive.iter().filter(|&&a| a).count();
-            let wrong = (0..day.len()).filter(|&n| base.alive[n] && sim.time[n] != base.time[n]).count();
-            println!("nodes {} runs {} links {}", alive, day.runs(), day.links.len());
+            fast.run(&day, &net, &base, &[closure], Draw { seed: 0 });
+            let touched = fast.touched.len();
+            full.run(&day, &net, &base, &[Closure { from: 0, until: 0, ..closure }], Draw { seed: 0 });
+            let wrong = alive.iter().filter(|&&n| full.time[n] != base.time[n]).count();
+            println!("events {} runs {} links {}", alive.len(), day.runs(), day.links.len());
             println!("parse_ms {:.1} explain_ms {:.1}", parsed.as_secs_f64() * 1e3, explained.as_secs_f64() * 1e3);
-            println!("whatif_ms median {:.1} worst {:.1}", spent[15], spent[29]);
+            println!("full_rerun_ms median {full_ms:.1} worst {full_worst:.1}");
+            println!("incremental_ms median {fast_ms:.2} worst {fast_worst:.2} touched {touched}");
             println!("replay_mismatches {wrong}");
+            println!("incremental_vs_full_mismatches {different}");
             Ok(())
         }
         _ => Err(USAGE.into()),
