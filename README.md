@@ -55,9 +55,11 @@ web/        React for the panels, WebGL2 for the map, two or three workers for t
 Forecast of arrival delays, 100 simulated futures from five moments per day (07:00 to 20:00), using only what had happened by
 then. Trained on days up to July 2026, calibrated on August, tested on September and October. Baselines: the delay stays
 as it is, the usual delay of this train, and gradient boosting without the network. "Together" is the same boosting with
-the network forecast as extra input.
+the network forecast as extra input. One in four arrivals is sampled at each moment, so the same arrival can be
+forecast more than once. The counts below are the forecasts 5 to 150 minutes ahead that the tables contain;
+`scored_arrivals` in the setup file also counts those outside that range.
 
-**The first score of the test days** (14 days, 954,862 arrivals, commit 5fca919, `results/first_score/`):
+**The first score of the test days** (14 days, 905,846 scored forecasts, commit 5fca919, `results/first_score/`):
 
 | Mean absolute error, minutes, at | 15 min | 30 min | 60 min | 120 min |
 |---|---|---|---|---|
@@ -72,7 +74,7 @@ That outlier was a bug: a train between two stops queued behind trains that were
 (8ed21ba), nothing else was changed, and 7 days that nobody had scored were frozen in
 `results/confirmation_days.json` before the next run (34c79e4).
 
-**Confirmation on those 7 fresh days** (481,856 arrivals, `results/confirmation.csv`). This is the number that counts:
+**Confirmation on those 7 fresh days** (456,414 scored forecasts, `results/confirmation.csv`). This is the number that counts:
 
 | Mean absolute error, minutes, at | 15 min | 30 min | 60 min | 120 min |
 |---|---|---|---|---|
