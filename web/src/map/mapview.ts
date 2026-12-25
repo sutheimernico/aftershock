@@ -16,6 +16,7 @@ export interface Scene {
   wave: boolean;
   train: number | null;
   place: number | null;
+  section: number | null;
 }
 
 const GERMANY = { x0: -335_000, y0: -440_000, x1: 330_000, y1: 435_000 };
@@ -28,7 +29,7 @@ export class MapView {
   private readonly renderer: Renderer;
   private readonly labels: Labels;
   private readonly light: WaveLight;
-  private scene: Scene = { closures: [], wave: false, train: null, place: null };
+  private scene: Scene = { closures: [], wave: false, train: null, place: null, section: null };
   private route: number[] | null = null;
   private frameId = 0;
   private dirty = true;
@@ -99,8 +100,15 @@ export class MapView {
   }
 
   setInsets(insets: Insets): void {
+    // What is on the screen stays where it is; only the next flight aims at the new middle.
+    const [x, y] = this.camera.toMap(0, 0);
     this.camera.insets = insets;
     if (!this.framed) this.home(false);
+    else {
+      const [nx, ny] = this.camera.toMap(0, 0);
+      this.camera.x += x - nx;
+      this.camera.y += y - ny;
+    }
     this.dirty = true;
   }
 
@@ -131,6 +139,7 @@ export class MapView {
   }
 
   flyToPlace(place: number, scale = 0.0035): void {
+    this.framed = true;
     const { x, y } = this.world.atlas;
     const target: [number, number, number] = [x[place]!, y[place]!, Math.max(scale, this.camera.scale)];
     this.camera.fly(target, performance.now(), !this.still.matches);
@@ -138,6 +147,7 @@ export class MapView {
   }
 
   flyToRoute(run: number): void {
+    this.framed = true;
     const places = this.routeOf(run);
     const { x, y } = this.world.atlas;
     const xs = places.map((p) => x[p]!);
@@ -206,12 +216,12 @@ export class MapView {
     const start = performance.now();
     this.dirty = false;
     this.shown = minute;
-    const { train, wave, closures, place } = this.scene;
+    const { train, wave, closures, place, section } = this.scene;
     const count = this.traffic.update(minute, train === null ? null : new Set([train]));
     if (wave) this.light.update(minute, this.renderer.light);
     this.renderer.draw(this.camera, this.ratio, this.traffic.instances, count, wave);
     this.labels.draw(this.camera, this.ratio, {
-      closures, minute, selectedPlace: place, route: this.route, tags: this.tags(train),
+      closures, minute, selectedPlace: place, selectedSection: section, edges: this.camera.insets, route: this.route, tags: this.tags(train),
     });
     this.record(this.workTimes, performance.now() - start);
   };
@@ -234,10 +244,10 @@ export class MapView {
   }
 
   /** What lies under the pointer: a train first, then a station, then a section. */
-  pick(px: number, py: number): Pick | null {
+  pick(px: number, py: number, isTouch = false): Pick | null {
     const { atlas } = this.world;
     const cam = this.camera;
-    let best = 11;
+    let best = isTouch ? 18 : 11;
     let found: Pick | null = null;
     for (let i = 0; i < this.traffic.count; i++) {
       const at = i * STRIDE;
@@ -247,9 +257,10 @@ export class MapView {
       const d = Math.hypot(x - px, y - py) + (extra >= 3 ? 0 : 5);
       if (d < best) [best, found] = [d, { kind: "train", id: this.traffic.drawn[i]! }];
     }
-    const visible = 0.6 * (0.001 / cam.scale) ** 0.8;
+    // Zoomed out, only the larger stations can be hit.
+    const visible = Math.min(0.6, 0.6 * (0.001 / cam.scale) ** 0.8);
     const top = Math.sqrt(Math.max(...[atlas.weight[0]!]));
-    let bestPlace = 13;
+    let bestPlace = isTouch ? 24 : 13;
     for (let p = 0; p < atlas.x.length; p++) {
       if (Math.sqrt(atlas.weight[p]!) / top < visible * 0.6) break;
       const [x, y] = cam.toScreen(atlas.x[p]!, atlas.y[p]!);
@@ -329,7 +340,7 @@ export class MapView {
       const known = pointers.delete(e.pointerId);
       if (known && e.type === "pointerup" && travelled <= 4 && pointers.size === 0) {
         const at = local(e);
-        this.onPick(this.pick(at.x, at.y));
+        this.onPick(this.pick(at.x, at.y, e.pointerType !== "mouse"));
       }
     };
     this.host.addEventListener("pointerup", release, { signal });

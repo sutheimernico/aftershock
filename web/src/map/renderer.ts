@@ -118,7 +118,8 @@ void main() {
   float zoom = clamp(log2(uView.z / uView.w / 0.001) / 5.0, 0.0, 1.0);
   float base = state.z < 0.5 ? 1.95 : 1.35;
   float radius = base + zoom * 3.2 + yellow * 1.25 + red * 1.0;
-  vDim = state.w < 0.5 ? 1.0 : 0.0;
+  // With a closure, trains it does not touch step back: white would read as "on time".
+  vDim = state.w < 0.5 ? 1.0 : state.w < 1.5 && uExtra > 0.5 && minutes < 1.0 ? 0.35 : 0.0;
   if (state.w > 1.5) radius += 2.0;
   vHot = state.w > 1.5 ? 1.0 : 0.0;
   vRadius = radius * uView.w;

@@ -5,7 +5,8 @@ import { mileage, pathsAlong, type Path } from "../diagram/corridor";
 import type { Closure } from "../engine/session";
 import { clock as hhmm } from "../format";
 import type { MapView } from "../map/mapview";
-import { INK, LAMP_RED, LAMP_YELLOW, PANEL, SEAM, TRACK, lamp } from "../theme";
+import { legIfHeld, SIGNAL_STOP } from "../map/traffic";
+import { INK, LAMP_RED, PANEL, SEAM, TRACK, lamp } from "../theme";
 import type { DayWorld } from "../world";
 import type { Result } from "./App";
 import { CloseButton } from "./PickCard";
@@ -230,7 +231,17 @@ function draw(el: HTMLCanvasElement, scene: Scene): void {
 
   const trace = (path: Path, time: (n: number) => number) => {
     c.beginPath();
-    for (let i = 0; i < path.nodes.length; i++) c.lineTo(x(time(path.nodes[i]!)), y(path.at[i]!));
+    for (let i = 0; i < path.nodes.length; i++) {
+      const [n, m] = [path.nodes[i]!, path.nodes[i - 1] ?? 0];
+      // As on the map: a held train runs up to the signal and stands there, it does not crawl.
+      const usual = i === 0 ? null : legIfHeld(time(n) - time(m), traffic.baseTime(n) - traffic.baseTime(m));
+      if (usual !== null && path.at[i] !== path.at[i - 1]) {
+        const stop = y(path.at[i - 1]! + (path.at[i]! - path.at[i - 1]!) * SIGNAL_STOP);
+        c.lineTo(x(time(m) + usual * SIGNAL_STOP), stop);
+        c.lineTo(x(time(n) - usual * (1 - SIGNAL_STOP)), stop);
+      }
+      c.lineTo(x(time(n)), y(path.at[i]!));
+    }
     c.stroke();
   };
   const visible = paths.filter((p) => {
@@ -275,7 +286,7 @@ function draw(el: HTMLCanvasElement, scene: Scene): void {
     c.fillStyle = TRACK;
     c.fillText(text, tx, ty);
   }
-  c.fillStyle = LAMP_YELLOW;
+  c.fillStyle = TRACK;
   c.fillRect(x(clock.minute) - 1, TOP, 2, h - TOP - BOTTOM);
   c.restore();
 }

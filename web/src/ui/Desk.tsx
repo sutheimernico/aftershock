@@ -48,7 +48,7 @@ export function Desk(props: Props) {
   };
   const length = closure ? closure.until - closure.from : 30;
   return (
-    <aside ref={props.ref} className={`desk ${open ? "open" : ""}`} aria-label="Sperrung und Folgen">
+    <aside ref={props.ref} className={`desk ${open ? "open" : ""} ${mode === "real" ? "short" : ""}`} aria-label="Sperrung und Folgen">
       <button type="button" className="grip" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="visually-hidden">{open ? "Weniger zeigen" : "Mehr zeigen"}</span>
       </button>
@@ -66,15 +66,17 @@ export function Desk(props: Props) {
         <>
           <div className="controls">
             <h2>
-              Red Signal <span>Etwas sperren und zusehen, wer dadurch später kommt</span>
+              Red Signal <span>Sperr einen Bahnhof: Wer kommt später?</span>
             </h2>
             <PlaceSearch
               atlas={world.atlas}
               label="Hier geht nichts mehr"
               value={closure ? targetName(world, closure) : ""}
+              onTyping={() => setOpen(true)}
               onChoose={(id) => {
                 const from = closure?.from ?? quarter(clock.minute);
                 onClosure({ kind: "place", id, from, until: from + length });
+                setOpen(false);
                 view?.flyToPlace(id, 0.0016);
               }}
             />
@@ -142,6 +144,8 @@ function Consequences({ world, result, closure, bands, train, onTrain }: Props &
   const [tab, setTab] = useState<"trains" | "jumps">("trains");
   const { wave, hits } = result;
   const b = bands?.bands;
+  const late = hits.filter((h) => h.peak >= 3);
+  const typical = late.reduce((sum, h) => sum + h.peak, 0) / Math.max(1, late.length);
   if (wave.hit === 0) {
     return (
       <p className="quiet" role="status">
@@ -163,13 +167,12 @@ function Consequences({ world, result, closure, bands, train, onTrain }: Props &
         </div>
         <div>
           <dt>
-            Extra-Minuten
-            <Info label="Extra-Minuten">
-              Zusätzliche Verspätung, an jedem Halt jedes Zuges gemessen und zusammengezählt. Ein Zug, der an zehn
-              Bahnhöfen 5 Minuten später ankommt, zählt 50.
+            Im Schnitt später
+            <Info label="Im Schnitt später">
+              So viele Minuten verliert ein betroffener Zug zusätzlich, gemessen dort, wo es ihn am schlimmsten trifft.
             </Info>
           </dt>
-          <dd>{b ? amountRange(b.minutes) : `etwa ${amount(wave.minutes)}`}</dd>
+          <dd>{b ? amountRange(b.typical) : `etwa ${amount(typical)}`} min</dd>
         </div>
         <div>
           <dt>
@@ -183,7 +186,12 @@ function Consequences({ world, result, closure, bands, train, onTrain }: Props &
         </div>
       </dl>
       <p className="basis">
-        {b ? `Modellrechnung, ${b.draws} Durchläufe. In 8 von 10 davon liegt das Ergebnis in der Spanne.` : "Modellrechnung läuft …"}
+        Modellrechnung ohne Ausfälle und Umleitungen.{" "}
+        {!b
+          ? "Rechnet noch …"
+          : bands.done
+            ? `Die Spanne deckt 8 von 10 der ${b.draws} Durchläufe ab.`
+            : `Rechnet noch, ${b.draws} Durchläufe sind fertig.`}
       </p>
       <div className="tabs" role="tablist" aria-label="Folgen">
         <button type="button" role="tab" id="tab-trains" aria-controls="folgen" aria-selected={tab === "trains"} onClick={() => setTab("trains")}>
@@ -197,7 +205,7 @@ function Consequences({ world, result, closure, bands, train, onTrain }: Props &
         {tab === "trains" ? (
           <Trains world={world} hits={hits} bands={b} train={train} onTrain={onTrain} />
         ) : (
-          <Jumps world={world} hits={hits} onTrain={onTrain} />
+          <Jumps world={world} hits={hits} train={train} onTrain={onTrain} />
         )}
       </div>
     </>
@@ -240,26 +248,28 @@ function Trains({ world, hits, bands, train, onTrain }: RowsProps & { bands: Ban
 
 /** Published links are certain, inferred ones are not, and people should see which is which. */
 function sameTrain(world: DayWorld, run: number): string {
-  return world.linkInto(run)?.published ? "Gleiches Fahrzeug" : "Wohl gleiches Fahrzeug";
+  return world.linkInto(run)?.published ? "gleiches Fahrzeug" : "wohl gleiches Fahrzeug";
 }
 
-function Jumps({ world, hits, onTrain }: RowsProps) {
+function Jumps({ world, hits, train, onTrain }: RowsProps & { train: number | null }) {
   const jumps = hits.filter((h) => h.parent >= 0 && h.downstream >= 5).sort((a, b) => b.downstream - a.downstream);
   if (jumps.length === 0) return <p className="quiet">Die Verspätung springt auf keinen anderen Zug über.</p>;
   const places = world.session.u16("place");
   return (
     <ol className="jumps">
+      <li className="more">Oben steht, was die meisten weiteren Verspätungen auslöst.</li>
       {jumps.slice(0, 40).map((h) => (
         <li key={h.run}>
-          <button type="button" onClick={() => onTrain(h.run, firstTime(world, h.first), h.first)}>
+          <button type="button" aria-pressed={h.run === train} onClick={() => onTrain(h.run, firstTime(world, h.first), h.first)}>
             <i className={h.cause} aria-hidden="true" />
             <b>
-              {world.runName(hits[h.parent]!.run)} → {world.runName(h.run)}
+              {world.runName(hits[h.parent]!.run)} → {world.runName(h.run)} nach {world.destination(h.run)}
             </b>
             <span>
-              {h.cause === "turnaround" ? sameTrain(world, h.run) : "Muss dahinter warten"}, {world.atlas.names[places[h.first]!]}
+              {hhmm(firstTime(world, h.first))} {world.atlas.names[places[h.first]!]},{" "}
+              {h.cause === "turnaround" ? sameTrain(world, h.run) : "muss dahinter warten"}
             </span>
-            <em>{amount(h.downstream)} min danach</em>
+            <em>+{Math.round(h.peak)}</em>
           </button>
         </li>
       ))}

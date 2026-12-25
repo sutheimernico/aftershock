@@ -11,7 +11,8 @@ export interface Range {
 export interface Bands {
   draws: number;
   hit: Range;
-  minutes: Range;
+  /** Highest extra delay of a train that is hit, averaged over these trains, minutes. */
+  typical: Range;
   /** Minutes since midnight; null if most draws show no effect. */
   calm: Range | null;
   low: Float32Array;
@@ -35,6 +36,12 @@ function range(values: number[]): Range {
 }
 
 const HIT = 3 * MINUTE;
+
+function typical(peaks: ArrayLike<number>): number {
+  let [sum, count] = [0, 0];
+  for (let i = 1; i < peaks.length; i += 2) if (peaks[i]! >= HIT) [sum, count] = [sum + peaks[i]!, count + 1];
+  return count === 0 ? 0 : sum / count / MINUTE;
+}
 
 export function combine(draws: DrawResult[]): Bands {
   const n = draws.length;
@@ -68,7 +75,7 @@ export function combine(draws: DrawResult[]): Bands {
   return {
     draws: n,
     hit: range(draws.map((d) => d.hit)),
-    minutes: range(draws.map((d) => d.minutes)),
+    typical: range(draws.map((d) => typical(d.peaks))),
     calm: calms.length * 2 > n ? range(calms) : null,
     low,
     high,

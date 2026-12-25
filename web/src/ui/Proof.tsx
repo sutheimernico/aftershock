@@ -3,11 +3,11 @@ import { clock } from "../format";
 import type { Benchmark, CaseStudies, Index } from "../world";
 
 const MODELS = [
-  { id: "hybrid", name: "Netz + Lernverfahren" },
-  { id: "network_full", name: "Netzmodell" },
-  { id: "trees", name: "Lernverfahren ohne Netz" },
-  { id: "persistence", name: "Verspätung bleibt, wie sie ist" },
-  { id: "historical_median", name: "Üblicher Wert dieses Zuges" },
+  { id: "hybrid", name: "Netz + Lernverfahren", how: "beides zusammen" },
+  { id: "network_full", name: "Netzmodell", how: "rechnet Züge, Strecken und Fahrzeuge durch, wie auf der Karte" },
+  { id: "trees", name: "Lernverfahren ohne Netz", how: "lernt aus früheren Tagen, kennt andere Züge nicht" },
+  { id: "persistence", name: "Verspätung bleibt, wie sie ist", how: "die einfachste Annahme" },
+  { id: "historical_median", name: "Üblicher Wert dieses Zuges", how: "Mitte der früheren Tage" },
 ];
 const HORIZONS = ["15", "30", "60", "120"];
 const SLICES = [
@@ -20,7 +20,7 @@ const SETS = {
   fresh: { name: "Frische Tage", note: "Diese Tage hat vor der letzten Fassung niemand ausgewertet. Das ist die Zahl, die zählt." },
   first: {
     name: "Erste Messung",
-    note: "Hier fiel ein Programmierfehler auf: Fernzüge zwischen zwei weit entfernten Halten galten als stehengeblieben.",
+    note: "Hier fiel ein Fehler auf, der jetzt behoben ist: Fernzüge zwischen zwei Halten mussten im Modell hinter Zügen warten, die erst nach ihnen kamen.",
   },
   fixed: {
     name: "Gleiche Tage, Fehler behoben",
@@ -82,10 +82,15 @@ function Scores({ benchmarks, trainDays }: { benchmarks: Benchmark[]; trainDays:
   const best = (horizon: string) =>
     Math.min(...MODELS.map((m) => Number(cell(m.id, horizon)?.mae ?? Infinity)).map((v) => Math.round(v * 100)));
   // The verdict follows the numbers, so it stays true when they change.
-  const ahead = (a: string, b: string) => HORIZONS.every((h) => Number(cell(a, h)?.mae) < Number(cell(b, h)?.mae));
+  const wins = (a: string, b: string) => HORIZONS.filter((h) => Number(cell(a, h)?.mae) < Number(cell(b, h)?.mae));
+  const alone = wins("network_full", "trees");
   const verdict = [
-    ahead("trees", "network_full") && "Das Netzmodell allein ist schlechter als das Lernverfahren ohne Netz.",
-    ahead("hybrid", "trees") && "Bekommt das Lernverfahren die Rechnung des Netzmodells dazu, ist es auf jede Entfernung am besten.",
+    alone.length === 0
+      ? "Das Netzmodell allein ist schlechter als das Lernverfahren ohne Netz."
+      : alone.length === HORIZONS.length
+        ? "Schon das Netzmodell allein ist besser als das Lernverfahren ohne Netz."
+        : `Das Netzmodell allein schlägt das Lernverfahren ohne Netz nur bei ${alone.join(" und ")} min Vorschau.`,
+    wins("hybrid", "trees").length === HORIZONS.length && "Zusammen sind sie immer besser als das Lernverfahren allein.",
   ].filter(Boolean);
   const coverage = HORIZONS.map((h) => Number(cell("network_full", h)?.coverage80 ?? 0) * 100);
   const top = Math.max(...rows.filter((r) => r.slice === slice && HORIZONS.includes(r.horizon)).map((r) => Number(r.mae)));
@@ -93,16 +98,19 @@ function Scores({ benchmarks, trainDays }: { benchmarks: Benchmark[]; trainDays:
     <>
       <p>
         Gelernt aus {trainDays} Tagen bis Juli 2026, geprüft an {days} Testtagen im September und Oktober. Die Tabelle zeigt,
-        um wie viele Minuten jede Vorhersage im Schnitt danebenliegt. Die beste ist markiert.
+        um wie viele Minuten jede Vorhersage im Schnitt danebenliegt. Kurzer Balken ist besser, der beste ist schwarz.
       </p>
       {benchmarks.length > 1 && (
-        <div className="switch wrap" role="group" aria-label="Welche Messung">
-          {benchmarks.map((b) => (
-            <button key={b.id} type="button" aria-pressed={set === b.id} onClick={() => setSet(b.id)}>
-              {SETS[b.id].name}
-            </button>
-          ))}
-        </div>
+        <label className="which">
+          Messung{" "}
+          <select value={set} onChange={(e) => setSet(e.target.value as Benchmark["id"])}>
+            {benchmarks.map((b) => (
+              <option key={b.id} value={b.id}>
+                {SETS[b.id].name}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
       <p>{SETS[set].note}</p>
       {verdict.length > 0 && (
@@ -120,10 +128,10 @@ function Scores({ benchmarks, trainDays }: { benchmarks: Benchmark[]; trainDays:
       <table>
         <thead>
           <tr>
-            <th scope="col">Vorhersage für</th>
+            <th scope="col">Fehler in Minuten, Vorhersage für</th>
             {HORIZONS.map((h) => (
               <th key={h} scope="col">
-                {h} min
+                in {h} min
               </th>
             ))}
           </tr>
@@ -131,7 +139,9 @@ function Scores({ benchmarks, trainDays }: { benchmarks: Benchmark[]; trainDays:
         <tbody>
           {MODELS.map((m) => (
             <tr key={m.id}>
-              <th scope="row">{m.name}</th>
+              <th scope="row">
+                {m.name} <small>{m.how}</small>
+              </th>
               {HORIZONS.map((h) => {
                 const value = Number(cell(m.id, h)?.mae ?? NaN);
                 const wins = Math.round(value * 100) === best(h);

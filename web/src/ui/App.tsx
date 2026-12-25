@@ -3,6 +3,7 @@ import { Clock } from "../clock";
 import { Ensemble, type Bands } from "../engine/ensemble";
 import type { Closure, RunHit, Wave } from "../engine/session";
 import { shortDate } from "../format";
+import { lamp } from "../theme";
 import { MapView, type Pick } from "../map/mapview";
 import { loadBase, loadDay, type DayWorld, type Loaded } from "../world";
 import { Desk } from "./Desk";
@@ -199,25 +200,33 @@ function Panel({ base, opened, loadingDay, onDay, onFailure }: PanelProps) {
       wave: closed,
       train,
       place: picked?.kind === "place" ? picked.id : null,
+      section: picked?.kind === "section" ? picked.id : null,
     });
   }, [view, closed, closure, train, picked]);
 
+  /** Train to fly to once its card is there and the free part of the map is known. */
+  const route = useRef<number | null>(null);
   // Keep the country in the part of the map that no plate covers.
   useEffect(() => {
     if (!view) return;
     const measure = () => {
       const plate = desk.current!.getBoundingClientRect();
       const wide = window.innerWidth >= 760;
+      // The open sheet closes again when a train is chosen, so the map aims at the space above the closed one.
+      const sheet = desk.current!.classList.contains("open") ? window.innerHeight * 0.5 - 72 : plate.top;
+      const card = document.querySelector(".card")?.getBoundingClientRect().top ?? Infinity;
       view.setInsets(
         wide
           ? { left: plate.right, right: 12, top: 60, bottom: 100 }
-          : { left: 0, right: 0, top: 52, bottom: Math.max(0, window.innerHeight - plate.top) },
+          : { left: 0, right: 0, top: 52, bottom: Math.max(0, window.innerHeight - Math.min(sheet, card)) },
       );
     };
     measure();
+    if (route.current !== null) view.flyToRoute(route.current);
+    route.current = null;
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
-  }, [view]);
+  }, [view, train, event, picked, mode]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -257,10 +266,10 @@ function Panel({ base, opened, loadingDay, onDay, onFailure }: PanelProps) {
     (run: number, minute?: number, node?: number) => {
       setPicked(null);
       setTrain(run, node);
+      route.current = run;
       if (minute !== undefined) clock.seek(minute);
-      view?.flyToRoute(run);
     },
-    [clock, view, setTrain],
+    [clock, setTrain],
   );
 
   const currentBands = bands && bands.of === closure ? bands : null;
@@ -273,6 +282,17 @@ function Panel({ base, opened, loadingDay, onDay, onFailure }: PanelProps) {
         role="application"
         aria-label="Karte des Bahnnetzes. Pfeiltasten verschieben, Plus und Minus zoomen, 0 zeigt ganz Deutschland."
       />
+      {closed && (
+        <ul className="legend onmap" aria-label="Farben auf der Karte">
+          <li>
+            <i style={{ background: lamp(5) }} /> ab 3 min
+          </li>
+          <li>
+            <i style={{ background: lamp(20) }} /> ab 15 min später durch die Sperrung
+          </li>
+        </ul>
+      )}
+      <p className="credit">Strecken © OpenStreetMap, Fahrplan: Deutsche Bahn. Kein Angebot der Bahn.</p>
       <header className="head">
         <h1 className="wordmark">Aftershock</h1>
         <label className="day">
@@ -280,7 +300,8 @@ function Panel({ base, opened, loadingDay, onDay, onFailure }: PanelProps) {
           <select value={loadingDay ? undefined : world.info.day} onChange={(e) => onDay(e.target.value)} disabled={loadingDay}>
             {base.index.days.map((d) => (
               <option key={d.day} value={d.day}>
-                {shortDate(d.day)} · {d.label}
+                {shortDate(d.day)}
+                {window.innerWidth >= 760 && ` · ${d.label}`}
               </option>
             ))}
           </select>

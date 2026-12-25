@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Index } from "../world";
-import { MINUTE, Session, type Closure } from "./session";
+import { BIN_MINUTES, MINUTE, Session, type Closure } from "./session";
 
 const file = (name: string) => readFileSync(new URL(`../../public/${name}`, import.meta.url));
 const unpacked = (name: string) => new Uint8Array(gunzipSync(file(`data/${name}.gz`)));
@@ -25,6 +25,15 @@ describe.each(index.days.map((d) => d.day))("%s", (day) => {
       expect(wave.hit).toBeLessThan(150);
       expect(wave.calm).toBeLessThan(closure.until + 10 * 60);
     }
+  });
+
+  it("the wave grows while the station is still shut", () => {
+    session.setClosures([closure]);
+    const { curve } = session.show();
+    const at = (minute: number) => curve[Math.floor(minute / BIN_MINUTES)]!;
+    expect(at(closure.from - 10)).toBe(0);
+    expect(at(closure.from + 15)).toBeGreaterThan(5);
+    expect(at(closure.until - 5)).toBeGreaterThan(at(closure.from + 10));
   });
 
   it("nothing moves before the closure", () => {

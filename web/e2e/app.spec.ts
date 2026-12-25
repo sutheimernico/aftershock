@@ -50,6 +50,9 @@ test("the example shows a wave: no late lamps before the closure, many after", a
   const problems = await open(page);
   await seek(page, 470);
   await expect.poll(() => lateLamps(page)).toBe(0);
+  // Trains turn yellow while they are held, not only when the station opens again.
+  await seek(page, 500);
+  await expect.poll(() => lateLamps(page)).toBeGreaterThan(2);
   await seek(page, 515);
   await expect.poll(() => lateLamps(page)).toBeGreaterThan(5);
   expect(problems).toEqual([]);

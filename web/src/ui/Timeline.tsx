@@ -20,6 +20,8 @@ export function Timeline({ clock, wave, bands, closure }: Props) {
   const playing = useSyncExternalStore(clock.subscribe, () => clock.playing);
   const speed = useSyncExternalStore(clock.subscribe, () => clock.speed);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const hasPlayed = useRef(false);
+  if (playing) hasPlayed.current = true;
 
   useEffect(() => {
     const el = canvas.current!;
@@ -44,6 +46,7 @@ export function Timeline({ clock, wave, bands, closure }: Props) {
         <svg viewBox="0 0 20 20" aria-hidden="true">
           {playing ? <path d="M5 3h3.5v14H5zM11.5 3H15v14h-3.5z" /> : <path d="M5 2.5 17 10 5 17.5z" />}
         </svg>
+        {!hasPlayed.current && <span aria-hidden="true">Abspielen</span>}
       </button>
       <output className="time" aria-live="off">
         {hhmm(minute)}
@@ -58,7 +61,7 @@ export function Timeline({ clock, wave, bands, closure }: Props) {
       <div className="track">
         <canvas ref={canvas} aria-hidden="true" />
         <div className="needle" style={{ left: `calc(${PAD}px + (100% - ${2 * PAD}px) * ${share})` }}>
-          {level >= 1 && <span className={isLeft ? "left" : ""}>{amount(level)} min zusätzlich<i> unterwegs</i></span>}
+          {level >= 1 && <span className={isLeft ? "left" : ""}>+{amount(level)} min<i>, alle Züge zusammen</i></span>}
         </div>
         <input
           type="range"

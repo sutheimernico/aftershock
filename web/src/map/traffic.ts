@@ -5,7 +5,12 @@ import type { Atlas, DayWorld } from "../world";
 /** Values per train in the instance buffer: x, y, delay, extra, category, highlighted. */
 export const STRIDE = 6;
 /** A train held outside a station stops at this share of its last section. */
-const SIGNAL_STOP = 0.93;
+export const SIGNAL_STOP = 0.93;
+
+/** Minutes a leg needs without the wait in front of a signal, or null if the train is not held on it. */
+export function legIfHeld(span: number, usual: number): number | null {
+  return span > Math.max(0.1, usual) * 1.3 ? Math.max(0.1, usual) : null;
+}
 
 export class Traffic {
   readonly instances: Float32Array;
@@ -114,8 +119,11 @@ export class Traffic {
       const at = count * STRIDE;
       this.instances[at] = this.spot[0]!;
       this.instances[at + 1] = this.spot[1]!;
-      this.instances[at + 2] = Math.max(0, (this.times[node]! - this.planned[node]!) / MINUTE);
-      this.instances[at + 3] = Math.max(0, (this.times[node]! - this.base[node]!) / MINUTE);
+      // A train that is held gets later while it stands there, not only when it moves again.
+      const next = this.after(node, last);
+      const [due, usual] = next > last ? [now, now] : [this.planned[next]!, this.base[next]!];
+      this.instances[at + 2] = Math.max(0, this.times[node]! - this.planned[node]!, now - due) / MINUTE;
+      this.instances[at + 3] = Math.max(0, this.times[node]! - this.base[node]!, now - usual) / MINUTE;
       this.instances[at + 4] = this.world.cat[r]!;
       this.instances[at + 5] = selected === null ? 1 : selected.has(r) ? 2 : 0;
       this.drawn[count] = r;
@@ -139,11 +147,17 @@ export class Traffic {
     return n;
   }
 
+  /** Next living node; beyond `last` if there is none. */
+  private after(node: number, last: number): number {
+    let next = node + 1;
+    while (next <= last && !this.alive[next]) next++;
+    return next;
+  }
+
   private position(node: number, now: number, last: number): boolean {
     const section = this.section[node]!;
     const place = this.place[node]!;
-    let next = node + 1;
-    while (next <= last && !this.alive[next]) next++;
+    const next = this.after(node, last);
     if (this.kind[node] === NodeKind.Arrival || next > last) {
       this.spot[0] = this.atlas.x[place]!;
       this.spot[1] = this.atlas.y[place]!;
@@ -153,9 +167,8 @@ export class Traffic {
     const start = this.times[node]!;
     const span = Math.max(1, this.times[next]! - start);
     // Run at normal speed and wait in front of the signal instead of crawling.
-    const usual = Math.max(1, this.base[next]! - this.base[node]!);
-    let share = (now - start) / span;
-    if (span > usual * 1.3) share = Math.min(SIGNAL_STOP, (now - start) / usual);
+    const usual = legIfHeld(span / MINUTE, (this.base[next]! - this.base[node]!) / MINUTE);
+    const share = usual === null ? (now - start) / span : Math.min(SIGNAL_STOP, (now - start) / MINUTE / usual);
     const target = this.place[next]!;
     if (section === NO_SECTION || this.otherEnd(section) !== target) {
       this.spot[0] = this.atlas.x[place]! + (this.atlas.x[target]! - this.atlas.x[place]!) * share;

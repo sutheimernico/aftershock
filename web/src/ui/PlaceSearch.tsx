@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Atlas } from "../world";
 
 const fold = (text: string) =>
@@ -23,14 +23,18 @@ interface Props {
   label: string;
   value: string;
   onChoose: (place: number) => void;
+  onTyping?: () => void;
 }
 
 /** Text field with suggestions (WAI-ARIA combobox: focus stays in the field, arrows move the active option). */
-export function PlaceSearch({ atlas, label, value, onChoose }: Props) {
+export function PlaceSearch({ atlas, label, value, onChoose, onTyping }: Props) {
   const id = useId();
   const [query, setQuery] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (query !== null) field.current?.scrollIntoView({ block: "nearest" });
+  }, [query]);
   const found = useMemo(() => searchPlaces(atlas.names, query ?? ""), [atlas, query]);
   const choose = (place: number) => {
     setQuery(null);
@@ -56,6 +60,7 @@ export function PlaceSearch({ atlas, label, value, onChoose }: Props) {
         onChange={(e) => {
           setQuery(e.target.value);
           setActive(0);
+          onTyping?.();
         }}
         onBlur={() => setQuery(null)}
         onKeyDown={(e) => {

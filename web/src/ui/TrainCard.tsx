@@ -59,7 +59,9 @@ export function TrainCard({ run, event, world, view, clock, closure, bands, resu
   return (
     <section className="card train" aria-label={`Zug ${world.runName(run)}`}>
       <CloseButton onClose={onClose} />
-      <h2>{world.runName(run)}</h2>
+      <h2>
+        {world.runName(run)} <span className="plate">{closure ? "Modellrechnung" : "Echter Tag"}</span>
+      </h2>
       <p>
         {world.origin(run)} – {world.destination(run)}
       </p>

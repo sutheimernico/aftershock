@@ -95,7 +95,14 @@ fn follow_run(day: &Day, base: &Base, sim: &WhatIf, run: u32, change: &mut [f32]
     for n in nodes.filter(|&n| base.alive[n]) {
         let time = sim.time_of(base, n);
         let extra = time - base.time[n];
-        change[bin(time)] += (extra - carried) as f32;
+        // A held train gets later minute by minute while it stands there, not all at once when it moves again.
+        let mut at = time - (extra - carried).max(0);
+        while at < time {
+            let end = ((at / BIN + 1) * BIN).min(time);
+            change[bin(at)] += (end - at) as f32;
+            at = end;
+        }
+        change[bin(time)] += (extra - carried).min(0) as f32;
         carried = extra;
         if hit.is_none() && extra >= MINUTE {
             hit = Some(RunHit {

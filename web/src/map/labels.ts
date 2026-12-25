@@ -3,12 +3,15 @@ import { context2d } from "../canvas";
 import type { Closure } from "../engine/session";
 import { INK, LAMP_RED, PANEL, TRACK } from "../theme";
 import type { Atlas } from "../world";
-import type { Camera } from "./camera";
+import type { Camera, Insets } from "./camera";
 
 export interface Marks {
   closures: Closure[];
   minute: number;
   selectedPlace: number | null;
+  selectedSection: number | null;
+  /** Names stay out of these edges, which plates cover. */
+  edges: Insets;
   /** Route of the selected train, as places. */
   route: number[] | null;
   /** Labels to draw next to trains: screen position is computed from map metres. */
@@ -35,13 +38,28 @@ export class Labels {
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
     c.clearRect(0, 0, camera.width, camera.height);
     if (marks.route) this.route(camera, marks.route);
-    const taken: [number, number, number, number][] = [];
+    const { left, top, bottom } = marks.edges;
+    const taken: [number, number, number, number][] = [
+      [-999, -999, left, camera.height],
+      [-999, -999, camera.width + 999, top - 8],
+      [-999, camera.height - bottom - 8, camera.width + 999, camera.height + 999],
+    ];
+    if (marks.selectedSection !== null) {
+      this.section(camera, marks.selectedSection);
+      c.globalAlpha = 0.7;
+      c.lineWidth = 9;
+      c.strokeStyle = TRACK;
+      c.stroke();
+      c.globalAlpha = 1;
+    }
     const forced = new Set<number>(marks.closures.filter((x) => x.kind === "place").map((x) => x.id));
     if (marks.selectedPlace !== null) forced.add(marks.selectedPlace);
     for (const x of marks.closures) this.closure(camera, x, marks.minute, taken);
     for (const tag of marks.tags) this.tag(camera, tag, taken);
     if (marks.route) for (const p of [marks.route[0]!, marks.route.at(-1)!]) forced.add(p);
-    for (const p of forced) this.name(camera, p, taken, true);
+    const shut = marks.closures.find((x) => x.kind === "place");
+    const isShut = shut !== undefined && marks.minute >= shut.from && marks.minute < shut.until;
+    for (const p of forced) this.name(camera, p, taken, true, p === shut?.id ? (isShut ? "shut" : "waiting") : null);
     // Fewer names when zoomed out.
     const budget = Math.min(this.atlas.names.length, Math.round(34 * (camera.scale / 0.0009) ** 2.1));
     let drawn = 0;
@@ -51,7 +69,7 @@ export class Labels {
     }
   }
 
-  private name(camera: Camera, p: number, taken: [number, number, number, number][], strong: boolean): boolean {
+  private name(camera: Camera, p: number, taken: [number, number, number, number][], strong: boolean, sign: "shut" | "waiting" | null = null): boolean {
     const [x, y] = camera.toScreen(this.atlas.x[p]!, this.atlas.y[p]!);
     if (x < -60 || y < -20 || x > camera.width + 60 || y > camera.height + 20) return false;
     const c = this.context;
@@ -60,16 +78,22 @@ export class Labels {
     const key = `${strong}${text}`;
     let width = this.widths.get(key);
     if (width === undefined) this.widths.set(key, (width = c.measureText(text).width));
-    const spots = strong ? this.around(width, 16, 20) : this.around(width, 8, 9);
+    const spots = strong ? this.around(width, 21, 24) : this.around(width, 8, 9);
     for (const [i, [dx, dy]] of spots.entries()) {
-      const box: [number, number, number, number] = [x + dx - 3, y + dy - 12, x + dx + width + 3, y + dy + 4];
+      const extra = sign ? 22 : 0;
+      const isLeft = dx < -width;
+      const box: [number, number, number, number] = [
+        x + dx - 3 - (isLeft ? extra : 0), y + dy - 12, x + dx + width + 3 + (isLeft ? 0 : extra), y + dy + 4,
+      ];
       const free = !taken.some((t) => t[0] < box[2] && t[2] > box[0] && t[1] < box[3] && t[3] > box[1]);
       // A strong name is always drawn, if need be over something else in the last spot.
       if (!free && !(strong && i === spots.length - 1)) continue;
       taken.push(box);
       if (strong) {
         c.fillStyle = TRACK;
-        c.fillRect(box[0] - 2, box[1] - 2, width + 10, 20);
+        // The sign goes to the outer end, away from the dot.
+        c.fillRect(box[0] - 2, box[1] - 2, box[2] - box[0] + 4, 20);
+        if (sign) this.stopSign(isLeft ? x + dx - 15 : x + dx + width + 14, y + dy - 4, sign === "shut");
         c.fillStyle = INK;
       } else {
         c.lineJoin = "round";
@@ -97,34 +121,50 @@ export class Labels {
   private closure(camera: Camera, x: Closure, minute: number, taken: [number, number, number, number][]): void {
     const c = this.context;
     const active = minute >= x.from && minute < x.until;
-    c.lineWidth = 3;
-    c.strokeStyle = LAMP_RED;
-    c.globalAlpha = active ? 1 : 0.55;
     if (x.kind === "place") {
       const [px, py] = camera.toScreen(this.atlas.x[x.id]!, this.atlas.y[x.id]!);
-      const r = 11;
-      c.beginPath();
-      c.arc(px, py, r, 0, Math.PI * 2);
-      if (active) {
-        c.moveTo(px - r * 0.7, py + r * 0.7);
-        c.lineTo(px + r * 0.7, py - r * 0.7);
+      // A ring, so the trains waiting inside stay visible; the stop sign sits on the name plate.
+      for (const [width, color] of [[7, TRACK], [4, active ? LAMP_RED : INK]] as const) {
+        this.polygon(px, py, 12);
+        c.lineWidth = width;
+        c.strokeStyle = color;
+        c.stroke();
       }
-      c.stroke();
-      taken.push([px - r, py - r, px + r, py + r]);
+      taken.push([px - 15, py - 15, px + 15, py + 15]);
     } else {
-      c.beginPath();
-      const { shapeFirst, shapeX, shapeY } = this.atlas;
-      for (let i = shapeFirst[x.id]!; i < shapeFirst[x.id + 1]!; i++) {
-        const [px, py] = camera.toScreen(shapeX[i]!, shapeY[i]!);
-        if (i === shapeFirst[x.id]) c.moveTo(px, py);
-        else c.lineTo(px, py);
-      }
+      this.section(camera, x.id);
+      c.lineWidth = 10;
+      c.strokeStyle = TRACK;
+      c.stroke();
       c.lineWidth = 6;
+      c.strokeStyle = active ? LAMP_RED : INK;
       c.setLineDash([8, 5]);
       c.stroke();
       c.setLineDash([]);
     }
-    c.globalAlpha = 1;
+  }
+
+  /** Circle from straight pieces: Mesa on WSL drops `arc` paths of an accelerated canvas. */
+  private polygon(x: number, y: number, radius: number): void {
+    const c = this.context;
+    c.beginPath();
+    for (let i = 0; i < 40; i++) c.lineTo(x + radius * Math.cos((i * Math.PI) / 20), y + radius * Math.sin((i * Math.PI) / 20));
+    c.closePath();
+  }
+
+  private stopSign(x: number, y: number, active: boolean): void {
+    const c = this.context;
+    this.polygon(x, y, 9);
+    c.fillStyle = active ? LAMP_RED : INK;
+    c.fill();
+    c.fillStyle = active ? TRACK : LAMP_RED;
+    c.fillRect(x - 5.5, y - 2, 11, 4);
+  }
+
+  private section(camera: Camera, id: number): void {
+    const { shapeFirst, shapeX, shapeY } = this.atlas;
+    this.context.beginPath();
+    for (let i = shapeFirst[id]!; i < shapeFirst[id + 1]!; i++) this.context.lineTo(...camera.toScreen(shapeX[i]!, shapeY[i]!));
   }
 
   private route(camera: Camera, places: number[]): void {
