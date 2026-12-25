@@ -128,7 +128,12 @@ function Panel({ base, opened, loadingDay, onDay, onFailure }: PanelProps) {
   const [mode, setMode] = useState<Mode>("closed");
   const [bands, setBands] = useState<{ of: Closure; bands: Bands; done: boolean } | null>(null);
   const [picked, setPicked] = useState<{ kind: "place" | "section"; id: number } | null>(null);
-  const [train, setTrain] = useState<number | null>(null);
+  const [train, setTrainOnly] = useState<number | null>(null);
+  const [event, setEvent] = useState<number | null>(null);
+  const setTrain = useCallback((run: number | null, node: number | null = null) => {
+    setTrainOnly(run);
+    setEvent(node);
+  }, []);
   const [corridor, setCorridor] = useState<number[] | null>(null);
   const [proof, setProof] = useState(false);
 
@@ -231,7 +236,7 @@ function Panel({ base, opened, loadingDay, onDay, onFailure }: PanelProps) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [clock, proof, corridor]);
+  }, [clock, proof, corridor, setTrain]);
 
   const close = useCallback(
     (kind: Closure["kind"], id: number) => {
@@ -245,17 +250,17 @@ function Panel({ base, opened, loadingDay, onDay, onFailure }: PanelProps) {
       clock.seek(from - 5);
       clock.play(true);
     },
-    [clock, closure],
+    [clock, closure, setTrain],
   );
 
   const showTrain = useCallback(
-    (run: number, minute?: number) => {
+    (run: number, minute?: number, node?: number) => {
       setPicked(null);
-      setTrain(run);
+      setTrain(run, node);
       if (minute !== undefined) clock.seek(minute);
       view?.flyToRoute(run);
     },
-    [clock, view],
+    [clock, view, setTrain],
   );
 
   const currentBands = bands && bands.of === closure ? bands : null;
@@ -304,8 +309,9 @@ function Panel({ base, opened, loadingDay, onDay, onFailure }: PanelProps) {
       )}
       {view && train !== null && (
         <TrainCard
-          key={train}
+          key={`${train}-${event}`}
           run={train}
+          event={closed ? event : null}
           world={world}
           view={view}
           clock={clock}

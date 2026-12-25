@@ -25,7 +25,7 @@ interface Props {
   train: number | null;
   onClosure: (closure: Closure) => void;
   onMode: (mode: Mode) => void;
-  onTrain: (run: number, minute?: number) => void;
+  onTrain: (run: number, minute?: number, node?: number) => void;
   onCorridor: (corridor: number[]) => void;
 }
 
@@ -246,7 +246,7 @@ function Jumps({ world, hits, onTrain }: RowsProps) {
     <ol className="jumps">
       {jumps.slice(0, 40).map((h) => (
         <li key={h.run}>
-          <button type="button" onClick={() => onTrain(h.run, firstTime(world, h.first))}>
+          <button type="button" onClick={() => onTrain(h.run, firstTime(world, h.first), h.first)}>
             <i className={h.cause} aria-hidden="true" />
             <b>
               {world.runName(hits[h.parent]!.run)} → {world.runName(h.run)}

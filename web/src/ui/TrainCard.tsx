@@ -13,6 +13,8 @@ import { CloseButton } from "./PickCard";
 
 interface Props {
   run: number;
+  /** Event to explain; null means the one with the largest delay. */
+  event: number | null;
   world: DayWorld;
   view: MapView;
   clock: Clock;
@@ -27,15 +29,16 @@ interface Props {
 
 const SHOWN = 7;
 
-export function TrainCard({ run, world, view, clock, closure, bands, result, onTrain, onClose, onCorridor }: Props) {
+export function TrainCard({ run, event, world, view, clock, closure, bands, result, onTrain, onClose, onCorridor }: Props) {
   const { traffic } = view;
   const { chain, worst, value } = useMemo(() => {
     // `result` only marks that the engine holds a new rerun.
     void result;
     const [first, end] = traffic.nodes(run);
     const measure = (n: number) => (closure ? traffic.extra(n) : traffic.time(n) - traffic.plannedTime(n));
-    let worst = first;
-    for (let n = first; n < end; n++) {
+    const isFixed = event !== null && measure(event) >= 1;
+    let worst = isFixed ? event : first;
+    for (let n = first; !isFixed && n < end; n++) {
       if (traffic.isAlive(n) && traffic.kindOf(n) !== NodeKind.Pass && measure(n) > measure(worst)) worst = n;
     }
     const runs = world.session.u32("run").slice();
@@ -46,7 +49,7 @@ export function TrainCard({ run, world, view, clock, closure, bands, result, onT
       if (end > 0) chain = chain.slice(0, end);
     }
     return { chain, worst, value: measure(worst) };
-  }, [traffic, world, run, closure, result]);
+  }, [traffic, world, run, event, closure, result]);
 
   const range = bands?.peak.get(run);
   const names = world.atlas.names;
