@@ -41,8 +41,8 @@ export class Labels {
     const { left, top, bottom } = marks.edges;
     const taken: [number, number, number, number][] = [
       [-999, -999, left, camera.height],
-      [-999, -999, camera.width + 999, top - 8],
-      [-999, camera.height - bottom - 8, camera.width + 999, camera.height + 999],
+      [-999, -999, camera.width + 999, top + 12],
+      [-999, camera.height - bottom - 24, camera.width + 999, camera.height + 999],
     ];
     if (marks.selectedSection !== null) {
       this.section(camera, marks.selectedSection);
