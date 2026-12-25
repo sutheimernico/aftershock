@@ -4,7 +4,7 @@ import polars as pl
 
 MIN_GAP, MAX_GAP = 25, 240  # minutes without any movement
 MIN_PLANNED = 8  # stop events that should have happened in the gap
-MIN_HELD = 0.7  # share of them that happened after it
+MIN_HELD = 0.7  # share of them that happened after it; the rest was cancelled
 
 
 def standstills(stops: pl.DataFrame, hours: tuple[int, int] = (6 * 60, 21 * 60)) -> pl.DataFrame:

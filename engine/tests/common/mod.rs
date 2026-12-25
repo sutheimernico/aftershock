@@ -31,7 +31,7 @@ pub fn line_net(places: usize, headway: u8) -> Vec<u8> {
     // Class 0: ten minutes scheduled can be run in eight. Class 1: the express.
     w.u16s("run_min", &[80, 400]).u16s("run_noise", &[0, 0]);
     w.u16s("dwell_min", &[10]).u16s("dwell_noise", &[0]);
-    w.i16s("noise", &[0; 2 * LEVELS]).u16s("unused_slack", &[0, 64, 128, 256]);
+    w.i16s("noise", &[0; 2 * LEVELS]).u16s("unused_slack", &[0, 0, 0, 128, 256]);
     w.f32s("place_lon", &vec![0.0; places]);
     w.finish()
 }
@@ -124,15 +124,21 @@ impl Rng {
     }
 }
 
-/// Many trains with random delays, cancellations and links.
+/// Many trains with random delays, cancellations and links: stopping trains both ways, and expresses that pass stations.
 pub fn random_world(seed: u64) -> World {
     let mut rng = Rng(seed);
     let places = 6;
     let mut runs = Vec::new();
     for i in 0..60 {
         let mut delay = 0i16;
-        let mut stops = local(places, 300 + i * 7, |_| (0, 0));
-        for s in &mut stops {
+        let start = 300 + i * 7;
+        let mut stops = match i % 5 {
+            3 => backwards(places, start),
+            4 => express(places, start),
+            _ => local(places, start, |_| (0, 0)),
+        };
+        let cut = if rng.below(12) == 0 { rng.below(stops.len() as u64) as usize } else { stops.len() };
+        for (k, s) in stops.iter_mut().enumerate() {
             delay = (delay + rng.below(5) as i16 - 2).max(-1);
             if rng.below(25) == 0 {
                 delay += rng.below(40) as i16;
@@ -144,16 +150,23 @@ pub fn random_world(seed: u64) -> World {
                 delay = delay.max(0);
                 s.dd = delay;
             }
-            if rng.below(30) == 0 {
+            if rng.below(30) == 0 || k >= cut {
                 s.flags = 3;
             }
         }
         runs.push(stops);
     }
+    let ends: Vec<i32> = runs
+        .iter()
+        .scan(0, |at, r| {
+            *at += r.len() as i32;
+            Some(*at)
+        })
+        .collect();
     let links: Vec<LinkRow> = (0..40)
         .map(|i| LinkRow {
-            from: i * 6 + 5,
-            to: (i + 12) * 6,
+            from: ends[i] - 1,
+            to: ends[i + 11],
             min: 50,
             patience: if i % 3 == 0 { 40 } else { u16::MAX },
             belief: 30 + (i as u8),
@@ -161,4 +174,20 @@ pub fn random_world(seed: u64) -> World {
         })
         .collect();
     world(&line_net(places as usize, 25), &day_pack(&runs, &links))
+}
+
+/// The stopping train in the other direction.
+pub fn backwards(places: u16, start: i16) -> Vec<Stop> {
+    let mut stops = local(places, start, |_| (0, 0));
+    for (k, s) in stops.iter_mut().enumerate() {
+        s.place = places - 1 - k as u16;
+        s.leg = if s.place == 0 { u16::MAX } else { (s.place - 1) * 2 + 1 };
+    }
+    stops
+}
+
+/// Runs from place 0 to the end without stopping.
+pub fn express(places: u16, start: i16) -> Vec<Stop> {
+    let stop = |place, leg, pa, pd| Stop { place, leg, class: 1, pa, pd, da: NONE16, dd: NONE16, flags: 0 };
+    vec![stop(0, 2 * (places - 1), NONE16, start), stop(places - 1, u16::MAX, start + 9 * (places as i16 - 1), NONE16)]
 }

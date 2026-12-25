@@ -44,6 +44,17 @@ def test_without_late_days_the_belief_stays_at_the_prior():
     assert out["belief"].item() == pytest.approx(0.6)
 
 
+def test_a_punctual_second_run_is_no_proof_when_the_first_came_just_in_time():
+    row = history("apart", 1, np.random.default_rng(0), 0)[0] | {"da": 5, "dd": 0}
+    pairs = pl.DataFrame([row] * 30)
+    assert links.evidence(pairs, links.share_later(pairs.select("cat", "dd"))).height == 0
+    missed = pairs.with_columns(da=pl.lit(11))
+    assert (
+        links.posterior(missed, links.evidence(missed, links.share_later(pairs.select("cat", "dd"))))["belief"][0]
+        < 0.01
+    )
+
+
 def test_share_later_counts_the_tail():
     out = links.share_later(pl.DataFrame({"cat": [1] * 4, "dd": [0, 2, 2, 90]}))
     lookup = dict(out.select("dd", "share_later").iter_rows())

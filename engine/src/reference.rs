@@ -9,8 +9,6 @@ use crate::whatif::{Closure, Draw, RELEASE_GAP, Target, entry_section, link_exis
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
-const NO_CLOSURE: i32 = i32::MIN;
-
 pub struct Reference {
     pub time: Vec<i32>,
     pub cause: Vec<Cause>,
@@ -20,8 +18,7 @@ pub struct Reference {
     link_on: Vec<bool>,
     last: Vec<u32>,
     last_in: Vec<i32>,
-    closed_place: Vec<(i32, i32)>,
-    closed_section: Vec<(i32, i32)>,
+    closures: Vec<Closure>,
     queue: BinaryHeap<Reverse<(i32, u32)>>,
 }
 
@@ -37,8 +34,7 @@ impl Reference {
             link_on: vec![true; day.links.len()],
             last: vec![NO_NODE; net.headway.len()],
             last_in: vec![NEVER; net.headway.len()],
-            closed_place: vec![(NO_CLOSURE, NO_CLOSURE); net.places],
-            closed_section: vec![(NO_CLOSURE, NO_CLOSURE); net.headway.len() / 2 + 1],
+            closures: Vec::new(),
             queue: BinaryHeap::new(),
         }
     }
@@ -65,7 +61,7 @@ impl Reference {
         let mut at = ready;
         let mut held = false;
         loop {
-            if let Some(until) = self.closed(day, n, at) {
+            while let Some(until) = self.closed(day, n, at) {
                 held = true;
                 at = until;
                 self.cause[n] = Cause::Closure;
@@ -76,7 +72,7 @@ impl Reference {
                 break;
             }
             at = free;
-            if day.section[n] != NO_SECTION {
+            if day.section[n] != NO_SECTION && !held {
                 self.cause[n] = Cause::Headway;
                 self.by[n] = self.last[day.section[n] as usize];
             }
@@ -112,17 +108,7 @@ impl Reference {
         self.cause.fill(Cause::Timetable);
         self.by.fill(NO_NODE);
         self.last_in.fill(NEVER);
-        self.closed_place.fill((NO_CLOSURE, NO_CLOSURE));
-        self.closed_section.fill((NO_CLOSURE, NO_CLOSURE));
-        for c in closures {
-            let slot = match c.target {
-                Target::Place(p) => self.closed_place.get_mut(p as usize),
-                Target::Section(s) => self.closed_section.get_mut(s as usize),
-            };
-            if let Some(slot) = slot {
-                *slot = (c.from, c.until);
-            }
-        }
+        self.closures = closures.to_vec();
         for (i, link) in day.links.iter().enumerate() {
             self.link_on[i] = base.link_min[i].is_some() && link_exists(link, i, draw);
         }
@@ -153,12 +139,14 @@ impl Reference {
     }
 
     fn closed(&self, day: &Day, n: usize, now: i32) -> Option<i32> {
-        let inside = |(from, until): (i32, i32)| (now >= from && now < until).then_some(until);
-        let place = inside(self.closed_place[day.place[n] as usize]);
-        if place.is_some() || day.section[n] == NO_SECTION {
-            return place;
-        }
-        inside(self.closed_section[day.section[n] as usize / 2])
+        let hits = |c: &&Closure| {
+            let here = match c.target {
+                Target::Place(p) => day.place[n] as u32 == p,
+                Target::Section(s) => day.section[n] != NO_SECTION && day.section[n] >> 1 == s,
+            };
+            here && now >= c.from && now < c.until
+        };
+        self.closures.iter().filter(hits).map(|c| c.until).max()
     }
 
     /// Links a run waits for only for a while are polled, because the feeder may never make it in time.

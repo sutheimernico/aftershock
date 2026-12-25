@@ -199,7 +199,7 @@ impl Base {
         }
         for &l in self.links_in.of(node) {
             let link = &day.links[l as usize];
-            if let (Some(min), i32::MAX) = (self.link_min[l as usize], link.patience) {
+            if let (true, Some(min), i32::MAX) = (link.believed(), self.link_min[l as usize], link.patience) {
                 ready = ready.max(time[link.from as usize] + min);
             }
         }
@@ -223,7 +223,7 @@ impl Base {
         }
         for &l in self.links_in.of(node) {
             let link = &day.links[l as usize];
-            if let Some(min) = self.link_min[l as usize] {
+            if let (true, Some(min)) = (link.believed(), self.link_min[l as usize]) {
                 let at = self.time[link.from as usize] + min;
                 if at > best.0 {
                     let kind = if link.patience == i32::MAX { Cause::Turnaround } else { Cause::Connection };
@@ -278,7 +278,7 @@ pub fn residuals(day: &Day, base: &Base) -> Residuals {
         }
         for &l in base.links_in.of(node) {
             let link = &day.links[l as usize];
-            if let (Some(min), i32::MAX) = (base.link_min[l as usize], link.patience) {
+            if let (true, Some(min), i32::MAX) = (link.believed(), base.link_min[l as usize], link.patience) {
                 ready = ready.max(base.time[link.from as usize] + min);
             }
         }

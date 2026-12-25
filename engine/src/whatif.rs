@@ -70,19 +70,19 @@ pub fn entry_section(day: &Day, base: &Base, n: usize) -> Option<usize> {
     (section != NO_SECTION).then_some(section as usize)
 }
 
-/// Share of the timetable slack (in 1/256) this run leaves unused in this draw.
+/// Share of the timetable slack (in 1/256) this run leaves unused in this draw; the median in the central scenario.
 pub fn unused_slack(net: &Net, draw: Draw, run: u32) -> i32 {
-    if draw.seed == 0 {
-        return 0;
-    }
-    let pick = hash(draw.seed, 1, run as u64) as usize % net.unused_slack.len();
+    let levels = net.unused_slack.len();
+    let pick = if draw.seed == 0 { levels / 2 } else { hash(draw.seed, 1, run as u64) as usize % levels };
     net.unused_slack[pick] as i32
 }
 
 /// Published links always hold; inferred ones with their probability, or by majority in the central scenario.
 pub fn link_exists(link: &Link, number: usize, draw: Draw) -> bool {
-    let bar = if draw.seed == 0 { 50 } else { 1 + (hash(draw.seed, 2, number as u64) % 100) as u8 };
-    link.kind == 0 || link.belief >= bar
+    if draw.seed == 0 {
+        return link.believed();
+    }
+    link.kind == 0 || link.belief as u64 > hash(draw.seed, 2, number as u64) % 100
 }
 
 /// Everything one rerun reads but never changes.
@@ -253,10 +253,16 @@ impl WhatIf {
         if w.day.section[n] != NO_SECTION {
             let claims = w.claims(w.day.section[n]);
             let at = w.base.claim_at[n] as usize - w.base.claim_first[w.day.section[n] as usize] as usize;
-            if let Some(&m) = claims[at + 1..].iter().find(|&&m| !self.is_touched(m as usize))
-                && w.base.behind[m as usize]
-            {
-                self.schedule(w, m as usize);
+            if let Some(&m) = claims[at + 1..].iter().find(|&&m| !self.is_touched(m as usize)) {
+                let m = m as usize;
+                // Without `n` in between, a moved train further ahead may now be the one to keep a distance from.
+                let (round, ready, moved) = self.last[w.day.section[n] as usize];
+                let close = round == self.round
+                    && (ready, moved) < (w.base.ready_at[m], m as u32)
+                    && w.base.time[m] < self.time[moved as usize] + w.gap(m, moved as usize, false);
+                if w.base.behind[m] || close {
+                    self.schedule(w, m);
+                }
             }
         }
         for &l in w.base.links_out.of(n) {
@@ -360,7 +366,7 @@ impl WhatIf {
         let entry = if section == NO_SECTION { entry_section(w.day, w.base, n) } else { None };
         let (mut at, mut held) = (ready, false);
         loop {
-            if let Some(until) = w.closed(n, at) {
+            while let Some(until) = w.closed(n, at) {
                 (at, held) = (until, true);
                 (self.cause[n], self.by[n]) = (Cause::Closure, NO_NODE);
             }
@@ -376,7 +382,8 @@ impl WhatIf {
                 break;
             }
             at = free;
-            if ahead != NO_NODE {
+            // Whoever stood at the closure anyway is held by it, not by the train in front.
+            if ahead != NO_NODE && !held {
                 (self.cause[n], self.by[n]) = (Cause::Headway, ahead);
             }
         }

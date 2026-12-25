@@ -92,6 +92,13 @@ pub struct Link {
     pub kind: u8,
 }
 
+impl Link {
+    /// Published, or more likely than not. Only such links explain the delays of the real day.
+    pub fn believed(&self) -> bool {
+        self.kind == 0 || self.belief >= 50
+    }
+}
+
 pub struct Day {
     pub run_first: Vec<i32>,
     pub run_cat: Vec<u8>,

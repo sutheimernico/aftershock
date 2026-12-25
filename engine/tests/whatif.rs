@@ -10,19 +10,41 @@ fn delay(w: &World, sim: &WhatIf, stop: usize) -> i32 {
     (sim.time_of(&w.base, n) - w.day.planned[n]) / 10
 }
 
+/// The full rerun processes every event from midnight on, so this tests the explanation of the real day itself.
 #[test]
-fn rerun_without_effect_reproduces_the_real_day_for_every_draw() {
+fn rerun_without_closure_reproduces_the_real_day_for_every_draw() {
     for seed in 0..60 {
         let w = random_world(seed);
-        let mut sim = WhatIf::new(&w.day, &w.net);
+        let mut full = Reference::new(&w.day, &w.net);
         for draw in 0..6 {
             let nothing = Closure { target: Target::Place(0), from: 0, until: 0 };
-            sim.run(&w.day, &w.net, &w.base, &[nothing], Draw { seed: draw });
-            let off =
-                (0..w.day.len()).filter(|&n| w.base.alive[n] && sim.time_of(&w.base, n) != w.base.time[n]).count();
-            assert_eq!(off, 0, "world {seed}, draw {draw}");
+            full.run(&w.day, &w.net, &w.base, &[nothing], Draw { seed: draw });
+            let off: Vec<_> = (0..w.day.len()).filter(|&n| w.base.alive[n] && full.time[n] != w.base.time[n]).collect();
+            assert!(off.is_empty(), "world {seed}, draw {draw}: {off:?}");
         }
     }
+}
+
+#[test]
+fn overlapping_closures_hold_until_the_last_one_ends() {
+    let w = world(&line_net(3, 0), &day_pack(&[local(3, 600, |_| (0, 0))], &[]));
+    let shut = [
+        Closure { target: Target::Place(1), from: 6100, until: 6300 },
+        Closure { target: Target::Section(1), from: 6200, until: 6600 },
+        Closure { target: Target::Place(1), from: 6100, until: 6150 },
+    ];
+    let (mut sim, mut full) = (WhatIf::new(&w.day, &w.net), Reference::new(&w.day, &w.net));
+    sim.run(&w.day, &w.net, &w.base, &shut, Draw { seed: 0 });
+    full.run(&w.day, &w.net, &w.base, &shut, Draw { seed: 0 });
+    let left = w.day.stop_dep[1] as usize;
+    assert_eq!((sim.time_of(&w.base, left), full.time[left]), (6600, 6600));
+}
+
+#[test]
+fn the_central_scenario_uses_the_median_of_the_slack() {
+    let mut w = world(&line_net(3, 0), &day_pack(&[local(3, 600, |_| (0, 0))], &[]));
+    w.net.unused_slack = vec![0, 100, 256];
+    assert_eq!(domino_engine::whatif::unused_slack(&w.net, Draw { seed: 0 }, 0), 100);
 }
 
 #[test]
@@ -127,7 +149,7 @@ fn trains_keep_their_distance_in_the_rerun() {
 #[test]
 fn incremental_equals_full_rerun() {
     let mut moved = 0;
-    for seed in 0..400 {
+    for seed in 0..1500 {
         let w = random_world(seed);
         let (mut fast, mut full) = (WhatIf::new(&w.day, &w.net), Reference::new(&w.day, &w.net));
         for (i, target) in
@@ -145,5 +167,5 @@ fn incremental_equals_full_rerun() {
             }
         }
     }
-    assert!(moved > 50_000, "the comparison needs real consequences, got {moved}");
+    assert!(moved > 200_000, "the comparison needs real consequences, got {moved}");
 }

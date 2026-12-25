@@ -1,4 +1,5 @@
-"""Forecast benchmark on unseen days. Every model sees the same information: events that happened by the snapshot time.
+"""Forecast benchmark on unseen days. Every model sees the same information: events that happened by the
+snapshot time, and that others are overdue.
 
     benchmark.py simulate   run the engine for tree-training, validation and test days (heavy)
     benchmark.py score      train the tree models, calibrate on August, score September and October -> results/
@@ -7,6 +8,7 @@ Days are strictly separated: network constants (fit days) | tree models (other d
 calibration (August) | test (September, October).
 """
 
+import functools
 import subprocess
 import sys
 import time
@@ -15,7 +17,7 @@ import lightgbm as lgb
 import numpy as np
 import polars as pl
 
-from domino import pack, paths, scoring
+from domino import pack, paths, runs, scoring
 from fit import ENGINE, HISTORY, PACKS, TRAIN_DAYS, days_of, spread, usable
 
 SNAPSHOTS = [7 * 60, 10 * 60 + 30, 14 * 60, 17 * 60, 20 * 60]
@@ -67,6 +69,18 @@ def history() -> tuple[pl.DataFrame, pl.DataFrame]:
     return by_train.filter(pl.col("n") >= 5).collect(engine="streaming"), by_line.collect(engine="streaming")
 
 
+@functools.cache
+def silent_lines() -> pl.DataFrame:
+    """Lines that practically never reported a delay in training: without live data there is nothing to score."""
+    train = spread(usable("train"), TRAIN_DAYS)
+    share = (
+        pl.concat(pl.scan_parquet(HISTORY / f"{d}.parquet").select("type", "line", "da") for d in train)
+        .group_by("type", "line")
+        .agg(moving=(pl.col("da") != 0).mean(), n=pl.len())
+    )
+    return share.filter((pl.col("moving") < runs.REAL_TIME_MIN) & (pl.col("n") >= 200)).select("type", "line").collect()
+
+
 def snapshot_rows(split: str, day, run_min: np.ndarray, variants: list[str]) -> pl.DataFrame:
     """One row per arrival that lay ahead at a snapshot: truth, what was known then, engine quantiles."""
     stops = pl.read_parquet(PACKS / split / f"{day}.parquet").with_columns(
@@ -75,8 +89,6 @@ def snapshot_rows(split: str, day, run_min: np.ndarray, variants: list[str]) -> 
     )
     stops = stops.with_columns(
         leg_slack=(pl.col("pa") - pl.col("pd").shift(1) - pl.col("leg_min").shift(1)).clip(0).over("run").fill_null(0),
-        silent=((pl.col("da").fill_null(0) == 0) & (pl.col("dd").fill_null(0) == 0)).all().over("run")
-        & (pl.len().over("run") >= 8),
     ).with_columns(slack_sum=pl.col("leg_slack").cum_sum().over("run"))
     parts = []
     for name in variants:
@@ -105,19 +117,30 @@ def snapshot_rows(split: str, day, run_min: np.ndarray, variants: list[str]) -> 
         ).filter(pl.col("plan").is_not_null() & ~pl.col("off"))
         past = events.with_columns(at=pl.col("plan") + pl.col("late")).filter(pl.col("at") <= now)
         last = past.sort("run", "i", "k").group_by("run", maintain_order=True).last()
+        # The first event after that which has not been reported: how long is it overdue?
+        order = pl.col("i") * 2 + pl.col("k")
+        missing = (
+            events.join(last.select("run", done=order), on="run", how="left")
+            .filter(order > pl.col("done").fill_null(-1))
+            .group_by("run")
+            .agg(overdue=(now - pl.col("plan").sort_by(order).first()).clip(0))
+        )
         known.append(
-            last.select("run", now=pl.lit(now, pl.Int16), seen="i", seen_late="late", seen_slack="slack", seen_at="at")
+            missing.join(
+                last.select("run", seen="i", seen_late="late", seen_slack="slack", seen_at="at"), on="run", how="left"
+            ).with_columns(now=pl.lit(now, pl.Int16))
         )
     return (
         rows.join(stops, on="index")
-        .filter(~pl.col("ca") & ~pl.col("extra") & ~pl.col("silent") & pl.col("da").is_not_null())
+        .filter(~pl.col("ca") & ~pl.col("extra") & pl.col("da").is_not_null())
         .join(pl.concat(known), on=["run", "now"], how="left")
         .with_columns(
             day=pl.lit(day),
             truth=pl.col("da").cast(pl.Float32),
             ahead=(pl.col("pa") - pl.col("now")).cast(pl.Float32),
             running=pl.col("seen").is_not_null(),
-            late=pl.col("seen_late").fill_null(0).cast(pl.Float32),
+            late=pl.max_horizontal(pl.col("seen_late").fill_null(0), pl.col("overdue").fill_null(0)).cast(pl.Float32),
+            overdue=pl.col("overdue").fill_null(0).cast(pl.Float32),
             stops_ahead=(pl.col("i") - pl.col("seen").fill_null(0)).cast(pl.Float32),
             slack_ahead=(pl.col("slack_sum") - pl.col("seen_slack").fill_null(0)).cast(pl.Float32),
             since=(pl.col("now") - pl.col("seen_at")).fill_null(-1).cast(pl.Float32),
@@ -126,14 +149,14 @@ def snapshot_rows(split: str, day, run_min: np.ndarray, variants: list[str]) -> 
         )
         .select(
             "day", "now", "index", "run", "trip", "seq", "type", "line", "place", "cat", "pa", "truth", "ahead",
-            "running", "late", "stops_ahead", "slack_ahead", "since", "weekday", "hour",
+            "running", "late", "overdue", "stops_ahead", "slack_ahead", "since", "weekday", "hour",
             *(c for c in rows.columns if c not in ("now", "index")),
         )
     )  # fmt: skip
 
 
 OWN = [
-    "cat", "ahead", "running", "late", "stops_ahead", "slack_ahead", "since", "weekday", "hour",
+    "cat", "ahead", "running", "late", "overdue", "stops_ahead", "slack_ahead", "since", "weekday", "hour",
     "train50", "train90", "line50", "line90",
 ]  # fmt: skip
 
@@ -143,6 +166,7 @@ def with_history(rows: pl.DataFrame, by_train: pl.DataFrame, by_line: pl.DataFra
         rows.with_columns(h=pl.col("pa") // 60)
         .join(by_train, on=["trip", "seq"], how="left")
         .join(by_line, left_on=["type", "line", "place", "h"], right_on=["type", "line", "place", "hour"], how="left")
+        .join(silent_lines(), on=["type", "line"], how="anti")
         .with_columns(usual=pl.coalesce("train50", "line50").fill_null(1.0))
     )
 

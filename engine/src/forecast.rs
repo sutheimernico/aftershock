@@ -207,6 +207,10 @@ impl<'a> Forecaster<'a> {
                 let ahead = last[section];
                 if ahead != NO_NODE && self.day.planned[ahead as usize] != self.day.planned[n] {
                     at = at.max(self.time[ahead as usize] + self.net.headway[section] as i32);
+                    if let Some(until) = reopens(&self.closures, self.day, n, at) {
+                        self.queue.push(node, until);
+                        continue;
+                    }
                 }
                 last[section] = node;
             }

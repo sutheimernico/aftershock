@@ -2,7 +2,9 @@
 
 A case starts CUT minutes after the last movement at the station. The forecast sees the day up to that moment. It then
 runs twice: as it is, and told that the station stays shut until the time movement really resumed (known only in
-hindsight, so this tests the spreading, not the guess of the duration). -> results/cases.json
+hindsight). For trains due at the station itself that is close to being told the answer; the test is `spread`, the
+trains that never call there. The cases favour the model in one way: standstills in which most trains were cancelled are
+left out, because the model cannot cancel. -> results/cases.json
 """
 
 import json
@@ -60,8 +62,9 @@ def evaluate(case: dict) -> dict:
     due = pl.coalesce("pa", "pd")
     through = stops.filter((pl.col("place") == place) & due.is_between(case["from"], case["until"]))["run"].unique()
     direct = rows.filter(pl.col("run").is_in(through.implode()))
-    # Chosen by the model: other trains it expects to be hit at least three minutes harder.
-    spread = rows.filter(~pl.col("run").is_in(through.implode()) & (pl.col("told_50") - pl.col("blind_50") >= 3))
+    # Chosen by the model: trains that never call at the station, expected to be hit at least three minutes harder.
+    calls = stops.filter(pl.col("place") == place)["run"].unique()
+    spread = rows.filter(~pl.col("run").is_in(calls.implode()) & (pl.col("told_50") - pl.col("blind_50") >= 3))
 
     def errors(table: pl.DataFrame) -> dict:
         if table.is_empty():

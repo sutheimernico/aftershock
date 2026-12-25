@@ -38,7 +38,8 @@ def candidates(stops: pl.DataFrame, platforms: pl.DataFrame) -> pl.DataFrame:
 def evidence(pairs: pl.DataFrame, origin_delays: pl.DataFrame) -> pl.DataFrame:
     """Per pair and day: did the second run behave as if it waited, on days when that can be told?
 
-    Informative: the first run arrived so late that a linked second run could not leave within a minute of its time.
+    Informative: the first run arrived at or after the time at which the second one should have left. If it came just
+    before, a punctual second run would prove nothing.
     `gain` is the log likelihood ratio of "linked" against "unrelated": an unrelated run is that late only by chance,
     and the chance is read from the delays of all starting runs of the category (origin_delays: cat, dd, share_later).
     """
@@ -46,9 +47,8 @@ def evidence(pairs: pl.DataFrame, origin_delays: pl.DataFrame) -> pl.DataFrame:
     left = pl.col("pd") + pl.col("dd")
     rows = (
         pairs.filter(~pl.col("ca") & ~pl.col("cd_b"))
-        .with_columns(need=arrived + pl.col("cat").replace_strict(MIN_TURN, return_dtype=pl.Float64) - pl.col("pd"))
-        .filter(pl.col("need") >= 2)
-        .with_columns(waited=left >= arrived + 1, reach=(arrived + 1 - pl.col("pd")).clip(1, 60).cast(pl.Int32))
+        .filter(arrived >= pl.col("pd"))
+        .with_columns(waited=left >= arrived + 1, reach=(arrived + 1 - pl.col("pd")).clip(None, 60).cast(pl.Int32))
         .join(origin_delays, left_on=["cat", "reach"], right_on=["cat", "dd"], how="left")
         .with_columns(chance=pl.col("share_later").fill_null(0.01).clip(0.005, 0.8))
     )
