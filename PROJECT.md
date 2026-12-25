@@ -11,7 +11,13 @@ Spec: `docs/superpowers/specs/2026-12-25-domino-design.md` · Plan: `docs/superp
 - Observed and inferred links are distinguishable in data and UI. Gate green, demo starts with one command.
 
 ## Status
-2026-12-25 00:15: scaffold, data source verified.
+2026-12-25 01:10, paused on request, resume after 03:00. Product name: **Aftershock** (folder, packages and branch keep `domino` for now).
+Feature names: Red Signal (closure what-if), Backtrack (origin trace), Stringline (space-time diagram), Track Record (model quality).
+- Done: ingest, network, links, engine (what-if, forecast, report, trace, WASM), first web app (map, Red Signal, timeline).
+- `data/` and `results/` are untracked on purpose: provisional geometry (straight lines) and 8 fit days. Regenerate, then commit.
+- Next: (1) `heavy.sh` runs: `scripts/build_network.py`, `platforms.py`, `fit.py`, `build_engine.sh`, `benchmark.py simulate` and `score`, `export_web.py`.
+  (2) Bug: after clicking a train in the list the page stops producing frames (seen with SwiftShader, one 1.5 s frame, then none; screenshots time out). Find the cause before anything else in the UI. TrainCard, PickCard, Stringline and Track Record are written but never seen in a browser.
+  (3) case studies, connections, `scripts/gate.sh`, e2e, reviews, README.
 
 ## Team
 | Role | Does | Model |
