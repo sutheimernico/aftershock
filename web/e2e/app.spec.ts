@@ -5,7 +5,12 @@ interface Probe {
   aftershock: {
     view: {
       camera: { x: number; y: number; scale: number; toScreen(x: number, y: number): [number, number] };
-      traffic: { count: number; instances: Float32Array; drawn: Uint32Array };
+      traffic: {
+        count: number; instances: Float32Array; drawn: Uint32Array;
+        nodes(run: number): [number, number]; isAlive(n: number): boolean; kindOf(n: number): number;
+        baseTime(n: number): number; plannedTime(n: number): number;
+      };
+      scene: { train: number };
     };
     clock: { minute: number; seek(m: number): void; playing: boolean };
     world: { atlas: { names: string[]; x: Int32Array; y: Int32Array } };
@@ -109,6 +114,25 @@ test("clicking a train flies there, explains it and keeps drawing", async ({ pag
       }),
   );
   expect(frames).toBeGreaterThan(5);
+});
+
+/** Regression: after the switch the card mixed the delay with the closure and the reasons of the real day. */
+test("the train card follows the switch to the real day", async ({ page }) => {
+  await open(page);
+  await page.locator(".rows li button").first().click();
+  await page.getByRole("button", { name: "Echter Tag" }).click();
+  const worst = await page.evaluate(() => {
+    const { traffic, scene } = (window as unknown as Probe).aftershock.view;
+    const [first, end] = traffic.nodes(scene.train);
+    let most = 0;
+    for (let n = first; n < end; n++) {
+      if (traffic.isAlive(n) && traffic.kindOf(n) !== 2) most = Math.max(most, traffic.baseTime(n) - traffic.plannedTime(n));
+    }
+    return Math.round(most);
+  });
+  const late = page.locator(".card.train .late");
+  if (worst < 1) await expect(late).toContainText("pünktlich");
+  else await expect(late).toContainText(`+${worst} min zu spät`);
 });
 
 test("the chain leads back to another train, step by step", async ({ page }) => {

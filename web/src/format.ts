@@ -40,9 +40,9 @@ export function duration(minutes: number): string {
   return rest === 0 ? `${minutes / 60} h` : `${Math.floor(minutes / 60)} h ${rest} min`;
 }
 
-/** "Do, 10.9.2026": short enough to survive in a narrow picker. */
+/** "10.9.26": short enough to survive in a narrow picker. */
 export function shortDate(iso: string): string {
   return new Date(`${iso}T12:00:00`).toLocaleDateString("de-DE", {
-    weekday: "short", day: "numeric", month: "numeric", year: "numeric",
+    day: "numeric", month: "numeric", year: "2-digit",
   });
 }

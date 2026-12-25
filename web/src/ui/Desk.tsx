@@ -233,6 +233,11 @@ function Trains({ world, hits, bands, train, onTrain }: RowsProps & { bands: Ban
   );
 }
 
+/** Published links are certain, inferred ones are not, and people should see which is which. */
+function sameTrain(world: DayWorld, run: number): string {
+  return world.linkInto(run)?.published ? "Gleiches Fahrzeug" : "Wohl gleiches Fahrzeug";
+}
+
 function Jumps({ world, hits, onTrain }: RowsProps) {
   const jumps = hits.filter((h) => h.parent >= 0 && h.downstream >= 5).sort((a, b) => b.downstream - a.downstream);
   if (jumps.length === 0) return <p className="quiet">Die Verspätung springt auf keinen anderen Zug über.</p>;
@@ -247,7 +252,7 @@ function Jumps({ world, hits, onTrain }: RowsProps) {
               {world.runName(hits[h.parent]!.run)} → {world.runName(h.run)}
             </b>
             <span>
-              {h.cause === "turnaround" ? "Gleiches Fahrzeug" : "Muss dahinter warten"}, {world.atlas.names[places[h.first]!]}
+              {h.cause === "turnaround" ? sameTrain(world, h.run) : "Muss dahinter warten"}, {world.atlas.names[places[h.first]!]}
             </span>
             <em>{amount(h.downstream)} min danach</em>
           </button>

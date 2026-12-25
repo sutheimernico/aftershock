@@ -156,7 +156,13 @@ function Link({ entry, next, world, view, closure, isAsked, onTrain }: LinkProps
 function reason(entry: ChainEntry, next: ChainEntry | undefined, world: DayWorld, closure: Closure | null) {
   const other = next ? world.runName(next.run) : "";
   if (entry.cause === "closure" && closure) return `Steht vor der Sperrung ${targetName(world, closure)}.`;
-  if (entry.cause === "headway" && next) return `Muss hinter ${other} warten.`;
+  if (entry.cause === "headway" && next) {
+    return (
+      <>
+        Muss hinter {other} warten. <small>Aus dem üblichen Abstand auf dieser Strecke geschlossen.</small>
+      </>
+    );
+  }
   if (entry.cause === "turnaround" && next) {
     const link = world.linkInto(entry.run);
     return (

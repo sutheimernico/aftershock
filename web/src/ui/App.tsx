@@ -183,7 +183,9 @@ function Panel({ base, opened, loadingDay, onDay, onFailure }: PanelProps) {
   }, [closure]);
 
   const closed = mode === "closed" && closure !== null;
-  useEffect(() => {
+  // During render, not in an effect: the train card below reads the times of the chosen world while it renders.
+  useMemo(() => {
+    void result; // marks that the engine holds a new rerun
     view?.setWave(closed);
   }, [view, closed, result]);
   useEffect(() => {

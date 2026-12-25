@@ -186,7 +186,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 26px; border: 1px s
   .play { width: 44px; height: 44px; }
   .time { font-size: 30px; width: 68px; }
   .speeds { display: none; }
-  .desk { top: auto; left: 0; right: 0; bottom: calc(72px + env(safe-area-inset-bottom)); width: auto; height: 300px; padding: 22px 14px 14px; border-radius: 6px 6px 0 0; overflow-y: auto; gap: 12px; }
+  .desk { top: auto; left: 0; right: 0; bottom: calc(72px + env(safe-area-inset-bottom)); width: auto; height: min(372px, 46dvh); padding: 22px 14px 14px; border-radius: 6px 6px 0 0; overflow-y: auto; gap: 12px; }
   .desk.open { height: calc(100dvh - 72px - 64px); }
   .grip { display: block; position: absolute; top: 0; left: 0; right: 0; height: 22px; border: 0; background: none; }
   .grip::after { content: ""; position: absolute; top: 8px; left: calc(50% - 22px); width: 44px; height: 4px; border-radius: 2px; background: var(--ink-soft); }
