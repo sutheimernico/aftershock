@@ -11,7 +11,7 @@ import numpy as np
 import polars as pl
 
 from domino import osm, pack, paths
-from fit import PACKS, usable
+from fit import PACKS
 
 OUT = paths.ROOT / "web/public/data"
 
@@ -80,7 +80,9 @@ def main() -> None:
         index["cases"] = json.loads(cases.read_text())
     fit = json.loads((paths.RESULTS / "fit.json").read_text())
     index["fit"] = {k: v for k, v in fit.items() if k != "train_days"} | {"train_days": len(fit["train_days"])}
-    index["test_days"] = len(usable("test"))
+    setup = paths.RESULTS / "benchmark_setup.json"
+    if setup.exists():
+        index["test_days"] = len(json.loads(setup.read_text())["days"]["test"])
     print("index", write_gz("index.json", json.dumps(index, ensure_ascii=False).encode()))
 
 

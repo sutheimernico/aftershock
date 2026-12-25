@@ -1,14 +1,15 @@
 """Forecast benchmark on unseen days. Every model sees the same information: events that happened by the
 snapshot time, and that others are overdue.
 
-    benchmark.py simulate [variant]   run the engine for tree, validation and test days (heavy)
-    benchmark.py score                train the tree models, calibrate on August, score September and October -> results/
+    benchmark.py simulate [variant]   run the engine for all days that are needed (heavy)
+    benchmark.py score                train trees, calibrate on August, score September and October -> results/
 
 Days are strictly separated: network constants (fit days) | tree models (other days of the training period) |
 calibration (August) | test (September, October).
 """
 
 import functools
+import json
 import subprocess
 import sys
 import time
@@ -293,6 +294,9 @@ def score() -> None:
                 table.append(row)
     result = pl.DataFrame(table).with_columns(pl.selectors.float().round(4))
     result.write_csv(paths.RESULTS / "benchmark.csv")
+    used = {split: [str(d) for d in days[split]] for split in days}
+    meta = {"snapshots": SNAPSHOTS, "draws": SAMPLES, "scored_arrivals": test.height, "days": used}
+    (paths.RESULTS / "benchmark_setup.json").write_text(json.dumps(meta, indent=1) + "\n")
     pl.Config.set_tbl_rows(200)
     print(result.filter(pl.col("slice") == "all").select("horizon", "model", "mae", "pinball", "coverage80", "width80"))
     test.select("day", "now", "index", "truth", "ahead").with_columns(

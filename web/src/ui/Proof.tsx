@@ -121,11 +121,19 @@ function Cases({ studies }: { studies: CaseStudies }) {
     <>
       <h3>Echte Sperrungen nachgerechnet</h3>
       <p>
-        An {direct.cases} Testtagen stand ein großer Bahnhof wirklich still. Das Modell bekam nur Ort und Dauer. Bei Zügen,
-        die dort durch mussten, lag es im Schnitt {one(direct.mae_told)} Minuten daneben. Wer annimmt, dass die Verspätung
-        einfach bleibt, liegt {one(direct.mae_stays)} Minuten daneben.{" "}
-        {spread.arrivals > 0 &&
-          `Bei den Zügen, auf die es die Verspätung überspringen sah, waren es ${one(spread.mae_told)} gegen ${one(spread.mae_stays)} Minuten.`}
+        An {direct.cases} Testtagen stand ein Bahnhof wirklich still. Das Modell kennt den Tag bis zehn Minuten danach und
+        bekommt gesagt, wie lange es noch dauert.
+      </p>
+      <p>
+        Die eigentliche Probe sind Züge, die dort gar nicht halten und die das Modell trotzdem später erwartet:{" "}
+        {spread.arrivals.toLocaleString("de-DE")} Ankünfte. Der Fehler im Schnitt: {one(spread.mae_told)} Minuten mit dem
+        Wissen um die Sperrung, {one(spread.mae_blind)} ohne dieses Wissen, {one(spread.mae_stays)}, wenn man die
+        Verspätung einfach stehen lässt.
+      </p>
+      <p>
+        Bei Zügen, die durch den gesperrten Bahnhof mussten, ist es leichter, denn die Dauer verrät viel:{" "}
+        {one(direct.mae_told)} gegen {one(direct.mae_stays)} Minuten. Tage, an denen dort vor allem Züge ausfielen, sind
+        nicht dabei.
       </p>
       <table className="cases">
         <thead>

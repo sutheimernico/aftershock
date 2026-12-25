@@ -16,6 +16,11 @@ py scripts/fit.py constants
 for split in train tree val test; do py scripts/fit.py pack "$split"; done
 py scripts/fit.py noise
 py scripts/connections.py
-py scripts/benchmark.py simulate
+while true; do  # stops itself every few minutes with exit code 3 while days are left
+  code=0; py scripts/benchmark.py simulate || code=$?
+  [ "$code" = 3 ] || break
+done
+[ "$code" = 0 ]
+py scripts/turnarounds.py
 py scripts/benchmark.py score
 py scripts/cases.py
