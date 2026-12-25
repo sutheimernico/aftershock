@@ -1,8 +1,8 @@
 """Forecast benchmark on unseen days. Every model sees the same information: events that happened by the
 snapshot time, and that others are overdue.
 
-    benchmark.py simulate   run the engine for tree-training, validation and test days (heavy)
-    benchmark.py score      train the tree models, calibrate on August, score September and October -> results/
+    benchmark.py simulate [variant]   run the engine for tree, validation and test days (heavy)
+    benchmark.py score                train the tree models, calibrate on August, score September and October -> results/
 
 Days are strictly separated: network constants (fit days) | tree models (other days of the training period) |
 calibration (August) | test (September, October).
@@ -23,8 +23,10 @@ from fit import ENGINE, HISTORY, PACKS, TRAIN_DAYS, days_of, spread, usable
 SNAPSHOTS = [7 * 60, 10 * 60 + 30, 14 * 60, 17 * 60, 20 * 60]
 HORIZON, SAMPLES = 150, 100
 OUT = paths.CACHE / "forecasts"
-VARIANTS = {"full": "th", "no_turnarounds": "h", "no_headways": "t", "run_only": "-"}
+VARIANTS = {"full": "th", "no_turnarounds": "h", "run_only": "-"}
+STEP = {"tree": 2, "val": 1, "test": 2}  # every second packed day, chosen by the calendar
 KEEP = 4  # one in KEEP events is scored; chosen by position, not by outcome
+PIECE = 420  # seconds after which simulate makes room for others on a shared machine
 BEGAN = time.time()
 
 
@@ -32,28 +34,51 @@ def log(*text: object) -> None:
     print(f"{time.time() - BEGAN:6.0f}s", *text, flush=True)
 
 
-def simulate() -> None:
-    """Skips days that were simulated after the last fit, so a stopped run can go on."""
+def days_for(split: str) -> list:
+    return days_of(split)[:: STEP[split]]
+
+
+def simulated() -> list[str]:
+    """Variants that are complete: the score can be read before all ablations have run."""
+    done = lambda v: all((OUT / v / s / f"{d}.bin").exists() for s in ("val", "test") for d in days_for(s))  # noqa: E731
+    return [v for v in VARIANTS if done(v)]
+
+
+def simulate(only: str | None = None) -> None:
+    """Skips days that were simulated after the last fit. Exits with 3 when its time is up and days are left."""
     fitted_at = (PACKS / "net.bin").stat().st_mtime
     # The full model first: without the ablations there is still a benchmark.
     for variant, features in VARIANTS.items():
+        if only not in (variant, None):
+            continue
         for split in ("tree", "val", "test"):
             if variant != "full" and split == "tree":
                 continue
             target = OUT / variant / split
             target.mkdir(parents=True, exist_ok=True)
             old = [
-                d for d in days_of(split) if not (f := target / f"{d}.bin").exists() or f.stat().st_mtime < fitted_at
+                d for d in days_for(split) if not (f := target / f"{d}.bin").exists() or f.stat().st_mtime < fitted_at
             ]
-            if not old:
-                continue
-            files = [PACKS / split / f"{d}.bin" for d in old]
             times = ",".join(map(str, SNAPSHOTS))
-            subprocess.run(
-                [ENGINE, "forecast", PACKS / "net.bin", target, times, str(HORIZON), str(SAMPLES), features, *files],
-                check=True,
-            )
-            log(split, variant, len(files), "days")
+            for at in range(0, len(old), 3):
+                if time.time() - BEGAN > PIECE:
+                    sys.exit(3)
+                files = [PACKS / split / f"{d}.bin" for d in old[at : at + 3]]
+                subprocess.run(
+                    [
+                        ENGINE,
+                        "forecast",
+                        PACKS / "net.bin",
+                        target,
+                        times,
+                        str(HORIZON),
+                        str(SAMPLES),
+                        features,
+                        *files,
+                    ],
+                    check=True,
+                )
+                log(split, variant, at + len(files), "of", len(old), "days")
 
 
 def history() -> tuple[pl.DataFrame, pl.DataFrame]:
@@ -179,7 +204,7 @@ def train_trees(rows: pl.DataFrame, features: list[str]) -> list[lgb.Booster]:
     data = lgb.Dataset(matrix(rows, features), rows["truth"].to_numpy(), feature_name=features, free_raw_data=False)
     base = {
         "objective": "quantile", "learning_rate": 0.08, "num_leaves": 127, "min_data_in_leaf": 300,
-        "feature_fraction": 0.8, "bagging_fraction": 0.7, "bagging_freq": 1, "verbose": -1, "num_threads": 8, "seed": 1,
+        "feature_fraction": 0.8, "bagging_fraction": 0.7, "bagging_freq": 1, "verbose": -1, "num_threads": 4, "seed": 1,
     }  # fmt: skip
     return [lgb.train(base | {"alpha": float(a)}, data, 300) for a in scoring.LEVELS]
 
@@ -188,8 +213,9 @@ def score() -> None:
     run_min = pack.load(PACKS / "net.bin")["run_min"].astype(float)
     by_train, by_line = history()
     log("history of", by_train.height, "train stops")
-    everything = {"tree": ["full"], "val": list(VARIANTS), "test": list(VARIANTS)}
-    days = {"tree": days_of("tree"), "val": days_of("val"), "test": days_of("test")}
+    variants = simulated()
+    everything = {"tree": ["full"], "val": variants, "test": variants}
+    days = {split: days_for(split) for split in STEP}
     rows = {
         split: with_history(
             pl.concat(snapshot_rows(split, d, run_min, everything[split]) for d in days[split]), by_train, by_line
@@ -207,7 +233,7 @@ def score() -> None:
     def predict(table: pl.DataFrame) -> dict[str, np.ndarray]:
         flat = lambda column: np.repeat(table[column].to_numpy()[:, None], 5, 1)  # noqa: E731
         out = {"persistence": flat("late"), "historical_median": flat("usual")}
-        for name in VARIANTS:
+        for name in variants:
             out[f"network_{name}"] = table.select(quantile_columns(name)).to_numpy()
         for name, (features, models) in trees.items():
             x = matrix(table, features)
@@ -236,10 +262,11 @@ def score() -> None:
         "running": test["running"].to_numpy(),
         "running_late_5": test["running"].to_numpy() & (test["late"].to_numpy() >= 5),
         "not_started": ~test["running"].to_numpy(),
-        "not_started_turnaround_at_risk": ~test["running"].to_numpy()
-        & (test["full_50"].to_numpy() - test["no_turnarounds_50"].to_numpy() >= 2),
         "long_distance": test["cat"].to_numpy() == 0,
     }
+    if "no_turnarounds" in variants:
+        at_risk = test["full_50"].to_numpy() - test["no_turnarounds_50"].to_numpy() >= 2
+        slices["not_started_turnaround_at_risk"] = slices["not_started"] & at_risk
     table = []
     for slice_name, chosen in slices.items():
         for h in scoring.HORIZONS:
@@ -280,4 +307,4 @@ def score() -> None:
 
 
 if __name__ == "__main__":
-    {"simulate": simulate, "score": score}[sys.argv[1]]()
+    {"simulate": simulate, "score": score}[sys.argv[1]](*sys.argv[2:])
