@@ -282,7 +282,7 @@ function Panel({ base, opened, loadingDay, onDay, onFailure }: PanelProps) {
         role="application"
         aria-label="Karte des Bahnnetzes. Pfeiltasten verschieben, Plus und Minus zoomen, 0 zeigt ganz Deutschland."
       />
-      {closed && (
+      {closed && !corridor && (
         <ul className="legend onmap" aria-label="Farben auf der Karte">
           <li>
             <i style={{ background: lamp(5) }} /> ab 3 min
@@ -292,7 +292,7 @@ function Panel({ base, opened, loadingDay, onDay, onFailure }: PanelProps) {
           </li>
         </ul>
       )}
-      <p className="credit">Strecken © OpenStreetMap, Fahrplan: Deutsche Bahn. Kein Angebot der Bahn.</p>
+      {!corridor && <p className="credit">Strecken © OpenStreetMap, Fahrplan: Deutsche Bahn. Kein Angebot der Bahn.</p>}
       <header className="head">
         <h1 className="wordmark">Aftershock</h1>
         <label className="day">

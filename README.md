@@ -5,6 +5,8 @@ chain reaction on the map, and ask any late train where its delay came from.
 
 Independent hobby project, not affiliated with Deutsche Bahn. (The folder and the packages are still called `domino`.)
 
+![A closure of Hannover Hbf and one of the trains it holds](docs/screenshots/train.png)
+
 ## Run it
 
 ```bash
@@ -116,6 +118,7 @@ hours (`scripts/cases.py`, `results/cases.json`; the largest standstill of each 
 |---|---|---|
 | Inferred turnarounds, August (not used for fitting), 12 days | where a link is published and the platform rule has a candidate, it names the same run in 97.1 % of 10,703 cases | `scripts/turnarounds.py`, `results/turnarounds.json` |
 | Same days, first run came in too late | the second run waited in 94.5 % (regional) and 90.8 % (S-Bahn) of believed pairs; 17.1 % and 16.3 % expected by chance. Long distance: 70.2 % of only 57 | same |
+| Rerun after a closure (30 min, Hannover Hbf), 3 days, 2 throttled cores | median 1.1 to 2.6 ms, worst 4.5 ms; a full rerun of the day takes 390 to 490 ms. Same result on every event, and without a closure the real day comes back exactly | `scripts/bench_engine.sh`, `results/engine.txt` |
 | Frame time, Intel Iris Xe through WSL, 1440x900, laptop throttled and busy | median 16.8 ms on the real day with 2,194 trains, 33 ms with a closure or a chosen train; 3 to 4 ms of it is script. **60 fps is not reached throughout.** | `web/e2e/frames.mjs`, `results/frames.json` |
 | Track routing | 99.88 % of leg traffic routed on OpenStreetMap tracks | log line of `scripts/build_network.py`, no result file |
 

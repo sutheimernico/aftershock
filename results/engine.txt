@@ -1,0 +1,23 @@
+# Hannover Hbf closed 08:00 to 08:30, 21 draws. Mismatches are counted over every event and must be 0.
+machine: 2 threads, load average at start 5.76
+== 2026-09-10
+events 1023342 runs 37712 links 24766
+parse_ms 81.7 explain_ms 299.2
+full_rerun_ms median 394.0 worst 459.9
+incremental_ms median 1.11 worst 2.42 touched 952
+replay_mismatches 0
+incremental_vs_full_mismatches 0
+== 2026-09-26
+events 929143 runs 33347 links 21465
+parse_ms 53.5 explain_ms 236.0
+full_rerun_ms median 399.8 worst 514.8
+incremental_ms median 1.35 worst 2.68 touched 1038
+replay_mismatches 0
+incremental_vs_full_mismatches 0
+== 2026-10-16
+events 1048356 runs 37680 links 23615
+parse_ms 115.3 explain_ms 357.4
+full_rerun_ms median 491.0 worst 693.7
+incremental_ms median 2.64 worst 4.47 touched 1065
+replay_mismatches 0
+incremental_vs_full_mismatches 0
