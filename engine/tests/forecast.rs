@@ -86,3 +86,24 @@ fn more_noise_gives_wider_bands() {
     assert!(width(0) > 40);
     assert!(f.quantile(f.nodes.len() - 1, 0.5) > f.quantile(0, 0.5), "delays accumulate");
 }
+
+#[test]
+fn a_closure_the_forecast_is_told_about_holds_trains_until_it_ends() {
+    use domino_engine::whatif::{Closure, Target};
+    let net = Net::parse(&line_net(4, 30)).unwrap();
+    let runs = [local(4, 505, |_| (0, 0)), local(4, 560, |_| (0, 0))];
+    let day = Day::parse(&day_pack(&runs, &[]), &net).unwrap();
+    let mut open = Forecaster::new(&day, &net);
+    let free = open.run(NOW, 1500, 4, ALL, 1);
+    assert!(free.delays.iter().all(|&d| d == 0));
+    // The first train is due at place 1 at 515 and has to stand until 545.
+    open.closures.push(Closure { target: Target::Place(1), from: 5100, until: 5450 });
+    let f = open.run(NOW, 1500, 4, ALL, 1);
+    let late = |stop: usize| {
+        let i = f.nodes.iter().position(|&n| n == day.stop_arr[stop]).unwrap();
+        f.quantile(i, 0.5)
+    };
+    assert_eq!(late(1), 300);
+    assert_eq!(late(3), 300 - 20 - 40, "slack of two stops and two legs is used up");
+    assert_eq!(late(5), 0, "the second train comes after the closure");
+}

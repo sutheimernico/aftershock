@@ -3,7 +3,7 @@
 use crate::base::{Adjacency, nodes_of};
 use crate::graph::{Day, EDGES, Kind, LEVELS, MINUTE, NEVER, NO_NODE, NO_SECTION, Net};
 use crate::queue::BucketQueue;
-use crate::whatif::{hash, mix};
+use crate::whatif::{Closure, hash, mix, reopens};
 
 /// What the model may use. Switching parts off gives the ablation.
 #[derive(Clone, Copy, Debug)]
@@ -27,6 +27,8 @@ pub struct Forecast {
 const LATE: i32 = 3 * MINUTE;
 
 pub struct Forecaster<'a> {
+    /// Blocked places and sections the forecast is told about.
+    pub closures: Vec<Closure>,
     day: &'a Day,
     net: &'a Net,
     links_in: Adjacency,
@@ -58,6 +60,7 @@ impl<'a> Forecaster<'a> {
     pub fn new(day: &'a Day, net: &'a Net) -> Self {
         let n = day.len();
         Self {
+            closures: Vec::new(),
             links_in: Adjacency::new(n, day.links.iter().map(|l| l.to)),
             links_out: Adjacency::new(n, day.links.iter().map(|l| l.from)),
             known: vec![false; n],
@@ -189,6 +192,10 @@ impl<'a> Forecaster<'a> {
         while let Some((node, at)) = self.queue.pop() {
             let n = node as usize;
             let mut at = at;
+            if let Some(until) = reopens(&self.closures, self.day, n, at) {
+                self.queue.push(node, until);
+                continue;
+            }
             if self.day.kind[n] == Kind::Departure
                 && let Some(retry) = self.waits(n, at, link_on)
             {

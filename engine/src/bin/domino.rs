@@ -9,7 +9,7 @@ use domino_engine::whatif::{Closure, Draw, Target, WhatIf};
 use std::time::Instant;
 
 const USAGE: &str = "domino residuals <net> <out dir> <day>...
-domino forecast <net> <out dir> <times, minutes, comma separated> <horizon min> <samples> <links: tch or -> <day>...
+domino forecast <net> <out dir> <times, minutes, comma separated> <horizon min> <samples> <links: tch or -, then @place:id:from:until if closed> <day>...
 domino whatif <net> <day> <place|section> <id> <from min> <until min> <draws> <out>
 domino bench <net> <day> <place>";
 
@@ -26,6 +26,17 @@ fn write(path: &str, w: &Writer) -> Result<(), String> {
 
 fn number<T: std::str::FromStr>(text: &str) -> Result<T, String> {
     text.parse().map_err(|_| format!("not a number: {text}"))
+}
+
+/// `place:18:480:510`, or nothing.
+fn parse_closure(text: &str) -> Result<Option<Closure>, String> {
+    if text.is_empty() {
+        return Ok(None);
+    }
+    let parts: Vec<&str> = text.split(':').collect();
+    let [kind, id, from, until] = parts[..] else { return Err(format!("not a closure: {text}")) };
+    let target = if kind == "place" { Target::Place(number(id)?) } else { Target::Section(number(id)?) };
+    Ok(Some(Closure { target, from: number::<i32>(from)? * MINUTE, until: number::<i32>(until)? * MINUTE }))
 }
 
 fn stem(path: &str) -> &str {
@@ -70,11 +81,14 @@ fn run(args: &[String]) -> Result<(), String> {
             let times: Vec<i32> = args[3].split(',').map(number).collect::<Result<_, _>>()?;
             let horizon: i32 = number(&args[4])?;
             let samples: usize = number(&args[5])?;
-            let has = |c: char| args[6].contains(c);
+            let (links, closure) = args[6].split_once('@').unwrap_or((&args[6], ""));
+            let has = |c: char| links.contains(c);
+            let closure = parse_closure(closure)?;
             let use_ = Features { turnarounds: has('t'), connections: has('c'), headways: has('h') };
             each_day(&args[7..], |path| {
                 let day = Day::parse(&read(path)?, &net)?;
                 let mut forecaster = Forecaster::new(&day, &net);
+                forecaster.closures.extend(closure);
                 let (mut at, mut stop, mut arrival) = (vec![], vec![], vec![]);
                 let mut levels = vec![vec![]; LEVELS.len()];
                 for &time in &times {

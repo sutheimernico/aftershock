@@ -34,6 +34,21 @@ pub struct Draw {
     pub seed: u64,
 }
 
+/// When event `n`, due at `at`, may happen at the earliest if a closure is in its way.
+pub fn reopens(closures: &[Closure], day: &Day, n: usize, at: i32) -> Option<i32> {
+    let place = day.place[n] as u32;
+    let section = day.section[n];
+    closures
+        .iter()
+        .filter(|c| at >= c.from && at < c.until)
+        .filter(|c| match c.target {
+            Target::Place(p) => p == place,
+            Target::Section(s) => section != NO_SECTION && section / 2 == s,
+        })
+        .map(|c| c.until)
+        .max()
+}
+
 /// Spacing of trains released one by one after a closure where the data show no headway for the section.
 pub const RELEASE_GAP: i32 = 2 * MINUTE;
 const UNPLANNED: i32 = i32::MIN;
@@ -105,17 +120,7 @@ impl World<'_> {
     }
 
     fn closed(&self, n: usize, at: i32) -> Option<i32> {
-        let place = self.day.place[n] as u32;
-        let section = self.day.section[n];
-        self.closures
-            .iter()
-            .filter(|c| at >= c.from && at < c.until)
-            .filter(|c| match c.target {
-                Target::Place(p) => p == place,
-                Target::Section(s) => section != NO_SECTION && section / 2 == s,
-            })
-            .map(|c| c.until)
-            .max()
+        reopens(self.closures, self.day, n, at)
     }
 
     fn claims(&self, section: u32) -> &[u32] {
