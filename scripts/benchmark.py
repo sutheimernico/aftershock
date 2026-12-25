@@ -54,7 +54,7 @@ def simulated() -> list[str]:
 
 
 def simulate(only: str | None = None) -> None:
-    """Skips days that were simulated with this fit and this engine. Exits with 3 when its time is up and days are left."""
+    """Skips days done with this fit and this engine. Exits with 3 when its time is up and days are left."""
     fitted_at = max((PACKS / "net.bin").stat().st_mtime, ENGINE.stat().st_mtime)
     # The full model first: without the ablations there is still a benchmark.
     for variant, features in VARIANTS.items():
