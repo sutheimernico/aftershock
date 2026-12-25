@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# All heavy steps after ingest.py, in pieces that can be stopped and repeated.
+# RUN=<wrapper> puts something in front of every piece, for example a queue for heavy jobs.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=2 POLARS_MAX_THREADS=4
+py() { ${RUN:-} uv run python "$@"; }
+
+for plan in .cache/plan/plan-????-??.parquet; do
+  month=$(basename "$plan" .parquet); month=${month#plan-}
+  compgen -G ".cache/platforms/$month-*.parquet" > /dev/null || py scripts/platforms.py "$month"
+done
+${RUN:-} scripts/build_engine.sh -q
+py scripts/fit.py constants
+for split in train tree val test; do py scripts/fit.py pack "$split"; done
+py scripts/fit.py noise
+py scripts/connections.py
+py scripts/benchmark.py simulate
+py scripts/benchmark.py score
+py scripts/cases.py

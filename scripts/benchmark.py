@@ -7,7 +7,6 @@ Days are strictly separated: network constants (fit days) | tree models (other d
 calibration (August) | test (September, October).
 """
 
-import datetime as dt
 import subprocess
 import sys
 import time
@@ -17,7 +16,7 @@ import numpy as np
 import polars as pl
 
 from domino import pack, paths, scoring
-from fit import ENGINE, PACKS, usable
+from fit import ENGINE, PACKS, days_of, usable
 
 SNAPSHOTS = [7 * 60, 10 * 60 + 30, 14 * 60, 17 * 60, 20 * 60]
 HORIZON, SAMPLES = 150, 100
@@ -31,18 +30,21 @@ def log(*text: object) -> None:
     print(f"{time.time() - BEGAN:6.0f}s", *text, flush=True)
 
 
-def packed(split: str) -> list[dt.date]:
-    return sorted(dt.date.fromisoformat(p.stem) for p in (PACKS / split).glob("*.parquet"))
-
-
 def simulate() -> None:
-    for split, days in (("tree", packed("tree")), ("val", usable("val")), ("test", usable("test"))):
+    """Skips days that were simulated after the last fit, so a stopped run can go on."""
+    fitted_at = (PACKS / "net.bin").stat().st_mtime
+    for split in ("tree", "val", "test"):
         for variant, features in VARIANTS.items():
             if variant != "full" and split == "tree":
                 continue
             target = OUT / variant / split
             target.mkdir(parents=True, exist_ok=True)
-            files = [PACKS / split / f"{d}.bin" for d in days]
+            old = [
+                d for d in days_of(split) if not (f := target / f"{d}.bin").exists() or f.stat().st_mtime < fitted_at
+            ]
+            if not old:
+                continue
+            files = [PACKS / split / f"{d}.bin" for d in old]
             times = ",".join(map(str, SNAPSHOTS))
             subprocess.run(
                 [ENGINE, "forecast", PACKS / "net.bin", target, times, str(HORIZON), str(SAMPLES), features, *files],
@@ -54,9 +56,9 @@ def simulate() -> None:
 def history() -> tuple[pl.DataFrame, pl.DataFrame]:
     """Usual arrival delay, from fit days only: per train and stop, and per line, place and hour."""
     columns = ["trip", "seq", "line", "type", "place", "pa", "da", "ca"]
-    seen = pl.concat(pl.scan_parquet(PACKS / "train" / f"{d}.parquet").select(columns) for d in packed("train")).filter(
-        ~pl.col("ca") & pl.col("da").is_not_null()
-    )
+    seen = pl.concat(
+        pl.scan_parquet(PACKS / "train" / f"{d}.parquet").select(columns) for d in days_of("train")
+    ).filter(~pl.col("ca") & pl.col("da").is_not_null())
 
     def usual(prefix: str) -> list[pl.Expr]:
         return [pl.col("da").quantile(q).cast(pl.Float32).alias(f"{prefix}{round(q * 100)}") for q in (0.5, 0.9)]
@@ -164,7 +166,7 @@ def score() -> None:
     by_train, by_line = history()
     log("history of", by_train.height, "train stops")
     everything = {"tree": ["full"], "val": list(VARIANTS), "test": list(VARIANTS)}
-    days = {"tree": packed("tree"), "val": usable("val"), "test": usable("test")}
+    days = {"tree": days_of("tree"), "val": usable("val"), "test": usable("test")}
     rows = {
         split: with_history(
             pl.concat(snapshot_rows(split, d, run_min, everything[split]) for d in days[split]), by_train, by_line

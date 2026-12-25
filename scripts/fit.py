@@ -1,13 +1,14 @@
 """Learn all constants from training days and write the packs. Test and validation days are never read for fitting.
 
-Steps: run and dwell minima, headways, turnaround beliefs, then residual tables from the engine's own explanation of
-training days. Usage: fit.py [--train-days N] [--noise-days N]
+fit.py constants        run and dwell minima, headways, turnaround beliefs, from TRAIN_DAYS training days
+fit.py pack <split>     packs of the train, tree, val or test days; days already packed are skipped
+fit.py noise            residual tables from the engine's own explanation of the packed training days
 """
 
-import argparse
 import datetime as dt
 import json
 import subprocess
+import sys
 import time
 
 import numpy as np
@@ -18,6 +19,30 @@ from domino import assemble, links, noise, pack, paths, runs, tables
 PACKS = paths.CACHE / "packs"
 ENGINE = paths.ROOT / "engine/target/release/domino"
 PLATFORMS = paths.CACHE / "platforms"
+TRAIN_DAYS, NOISE_DAYS, TREE_DAYS = 120, 40, 32
+BEGAN = time.time()
+
+
+def log(*text: object) -> None:
+    print(f"{time.time() - BEGAN:6.0f}s", *text, flush=True)
+
+
+def days_of(split: str) -> list:
+    """Days for the tree models of the benchmark never contribute to the network's own constants."""
+    if split in ("val", "test"):
+        return usable(split)
+    train = spread(usable("train"), TRAIN_DAYS)
+    if split == "train":
+        return spread(train, NOISE_DAYS)
+    return spread([d for d in usable("train") if d not in train], TREE_DAYS)
+
+
+def new_encoder() -> tuple[assemble.Encoder, pl.DataFrame]:
+    places = pl.read_parquet(paths.DATA / "places.parquet")
+    encoder = assemble.Encoder(
+        places, pl.read_parquet(paths.MODEL / "legs.parquet"), pl.read_parquet(paths.DATA / "sections.parquet")
+    )
+    return encoder, places.select("place", eva="evas").explode("eva")
 
 
 def usable(split: str) -> list[dt.date]:
@@ -36,7 +61,7 @@ def fit_noise() -> None:
     """Let the engine explain the packed training days and store what it cannot explain as residual tables."""
     residual_dir = paths.CACHE / "residuals"
     residual_dir.mkdir(exist_ok=True)
-    files = sorted((PACKS / "train").glob("*.bin"))
+    files = [PACKS / "train" / f"{d}.bin" for d in days_of("train")]
     subprocess.run([ENGINE, "residuals", PACKS / "net.bin", residual_dir, *files], check=True)
     parts = []
     for file in files:
@@ -62,27 +87,10 @@ def fit_noise() -> None:
     print(len(residual), "residuals,", {k: len(v) for k, v in stacked.items()}, "tables")
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--train-days", type=int, default=120)
-    parser.add_argument("--noise-days", type=int, default=48)
-    parser.add_argument("--tree-days", type=int, default=40)
-    parser.add_argument("--noise-only", action="store_true", help="refit the residual tables on existing packs")
-    args = parser.parse_args()
-    if args.noise_only:
-        return fit_noise()
-    began = time.time()
-
-    def log(*text: object) -> None:
-        print(f"{time.time() - began:6.0f}s", *text, flush=True)
-
-    places = pl.read_parquet(paths.DATA / "places.parquet")
-    encoder = assemble.Encoder(
-        places, pl.read_parquet(paths.MODEL / "legs.parquet"), pl.read_parquet(paths.DATA / "sections.parquet")
-    )
-    place_of = places.select("place", eva="evas").explode("eva")
+def fit_constants() -> None:
+    encoder, place_of = new_encoder()
     first_section = encoder.first_sections()
-    train = spread(usable("train"), args.train_days)
+    train = spread(usable("train"), TRAIN_DAYS)
     log(len(train), "training days", train[0], "to", train[-1])
 
     run_keys, dwell_keys = ["place", "to", "cat"], ["place", "cat"]
@@ -118,6 +126,8 @@ def main() -> None:
     belief = links.posterior(all_pairs, proof)
     turn = links.turn_times(proof, belief)
     belief.write_parquet(paths.MODEL / "turnarounds.parquet")
+    run_table.write_parquet(paths.MODEL / "run_minimum.parquet")
+    (paths.MODEL / "turn_times.json").write_text(json.dumps(turn))
     log(belief.height, "platform pairs,", belief.filter(pl.col("belief") > 0.5).height, "believed; turn times", turn)
 
     rows = rows_of_class = encoder.set_run_classes(run_table)
@@ -138,49 +148,13 @@ def main() -> None:
     }
     pack.save(PACKS / "net.bin", encoder.net_arrays(fitted))
 
-    # Days for the tree models of the benchmark never contribute to the network's own constants.
-    unseen = [d for d in usable("train") if d not in train]
-    chosen = {
-        "train": spread(train, args.noise_days),
-        "tree": spread(unseen, args.tree_days),
-        "val": usable("val"),
-        "test": usable("test"),
-    }
-    for split, days in chosen.items():
-        for day in days:
-            stops = encoder.add_classes(runs.legs_of(runs.clean(runs.load(day), place_of)).with_row_index("index"))
-            platforms = pl.read_parquet(PLATFORMS / f"{day}.parquet").with_columns(pl.col("platform").cast(pl.String))
-            day_links = assemble.day_turnarounds(stops, platforms, belief, turn)
-            pack.save(PACKS / split / f"{day}.bin", assemble.day_arrays(stops, day_links))
-            keep = [
-                "index",
-                "run",
-                "i",
-                "trip",
-                "start",
-                "seq",
-                "type",
-                "number",
-                "line",
-                "cat",
-                "place",
-                "to",
-                "extra",
-            ]
-            stops.select(*keep, "pa", "pd", "da", "dd", "ca", "cd", "run_class", "dwell_class").write_parquet(
-                PACKS / split / f"{day}.parquet"
-            )
-        log(split, len(days), "days packed")
-
     planned = np.digitize(run_min.astype(int), [20, 40, 80, 200])  # pool by category and length of the run
     run_pool = np.concatenate([[0, 1, 2], rows_of_class["cat"].to_numpy()]) * 5 + planned
     dwell_pool = np.concatenate([[0, 1, 2], np.arange(encoder.dwell_classes - 3) % 3 + 3])
     np.savez(paths.MODEL / "pools.npz", run=run_pool, dwell=dwell_pool)
-    fit_noise()
-    log("residual tables written")
     summary = {
         "train_days": [str(d) for d in train],
-        "noise_days": len(chosen["train"]),
+        "noise_days": len(days_of("train")),
         "sections_with_headway": int((headway > 0).sum()),
         "directed_sections": len(headway),
         "turn_minutes": {str(k): round(v, 1) for k, v in turn.items()},
@@ -193,5 +167,26 @@ def main() -> None:
     log("done")
 
 
+def pack_days(split: str) -> None:
+    encoder, place_of = new_encoder()
+    encoder.set_run_classes(pl.read_parquet(paths.MODEL / "run_minimum.parquet"))
+    belief = pl.read_parquet(paths.MODEL / "turnarounds.parquet")
+    turn = {int(k): v for k, v in json.loads((paths.MODEL / "turn_times.json").read_text()).items()}
+    fitted_at = (paths.MODEL / "turn_times.json").stat().st_mtime
+    keep = ["index", "run", "i", "trip", "start", "seq", "type", "number", "line", "cat", "place", "to", "extra"]
+    days = days_of(split)
+    for day in days:
+        target = PACKS / split / f"{day}.parquet"
+        if target.exists() and target.stat().st_mtime > fitted_at:
+            continue
+        stops = encoder.add_classes(runs.legs_of(runs.clean(runs.load(day), place_of)).with_row_index("index"))
+        platforms = pl.read_parquet(PLATFORMS / f"{day}.parquet").with_columns(pl.col("platform").cast(pl.String))
+        day_links = assemble.day_turnarounds(stops, platforms, belief, turn)
+        pack.save(PACKS / split / f"{day}.bin", assemble.day_arrays(stops, day_links))
+        # Written last: its age says the day is complete.
+        stops.select(*keep, "pa", "pd", "da", "dd", "ca", "cd", "run_class", "dwell_class").write_parquet(target)
+    log(split, len(days), "days packed")
+
+
 if __name__ == "__main__":
-    main()
+    {"constants": fit_constants, "pack": lambda: pack_days(sys.argv[2]), "noise": fit_noise}[sys.argv[1]]()

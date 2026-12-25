@@ -16,6 +16,7 @@ from domino.osm import project
 from domino.routing import PASS_RADIUS, Router, locate, simplify
 
 MERGE_RADIUS = 260.0
+END_POINTS = 300
 SUFFIX = re.compile(r"\s*\((S|tief|S-Bahn|U|Gl\.[^)]*)\)$|\s*\(tief\)$|\(S\)$")
 
 
@@ -78,12 +79,15 @@ def build(
             line = router.polyline(path)
             xy = project(line[:, 0], line[:, 1])
             total = float(np.linalg.norm(np.diff(xy, axis=0), axis=1).sum())
-            start, end = locate(xy, router.stations[a])[1], locate(xy, router.stations[b])[1]
+            # The route boards and leaves close to the two stations, so only its ends have to be searched.
+            start = locate(xy[:END_POINTS], router.stations[a])[1]
+            tail = xy[-END_POINTS:]
+            end = total - float(np.linalg.norm(np.diff(tail, axis=0), axis=1).sum())
+            end += locate(tail, router.stations[b])[1]
             if end - start < 1.0:
                 start, end = 0.0, total
             inner = []
-            for s in router.passed(a, b, path):
-                gap, pos = locate(xy, router.stations[s])
+            for s, (gap, pos) in router.passed(a, b, path).items():
                 if gap <= PASS_RADIUS and start + 150 < pos < end - 150:
                     inner.append((pos, s))
             inner.sort()

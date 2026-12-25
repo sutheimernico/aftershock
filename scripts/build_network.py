@@ -100,6 +100,8 @@ def main() -> None:
     lonlat = places.select("lon", "lat").to_numpy()
     saved = paths.GEO / f"router-{args.pbf.stem}.pkl"
     router = pickle.loads(saved.read_bytes()) if saved.exists() and not args.fresh else None
+    if router is not None:
+        router.spots = {}
     if router is None or not np.array_equal(router.stations, osm.project(lonlat[:, 0], lonlat[:, 1])):
         ways = osm.read_ways(args.pbf)
         log(len(ways), "rail ways")
@@ -125,6 +127,7 @@ def main() -> None:
         routes |= {(a, b): path for b, path in router.paths_from(a, ends).items()}
         if k % 1000 == 999:
             log("routed from", k + 1, "of", len(targets), "stations")
+    log("all routes found")
     net = network.build(router, lonlat, order, paths=routes)
     traffic = sum(ranked.values())
     share = sum(ranked[k] for k in order if net.routed[k]) / traffic

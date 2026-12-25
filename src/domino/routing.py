@@ -7,7 +7,7 @@ from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import dijkstra
 from scipy.spatial import cKDTree
 
-from domino.osm import RailGraph
+from domino.osm import RailGraph, project
 
 ACCESS_RADIUS = 450.0  # a stop may use any track this close to its coordinate
 ACCESS_WEIGHT = 3.0  # but nearer tracks are preferred
@@ -17,8 +17,6 @@ MAX_DETOUR = 2.6
 
 def edge_samples(graph: RailGraph, step: float = 60.0) -> tuple[np.ndarray, np.ndarray]:
     """Points along every edge, so stations can be matched to long edges without a nearby junction."""
-    from domino.osm import project
-
     points, owners = [], []
     for number, (_, _, length, _, lonlat) in enumerate(graph.edges):
         xy = project(lonlat[:, 0], lonlat[:, 1])
@@ -44,6 +42,7 @@ class Router:
         points, owners = edge_samples(graph)
         tree = cKDTree(points)
         self.near_edges = [set(owners[tree.query_ball_point(xy, PASS_RADIUS)].tolist()) for xy in stations]
+        self.spots: dict[tuple[int, int], tuple[float, float]] = {}
         self.edge_stations: dict[int, list[int]] = {}
         for station, edges in enumerate(self.near_edges):
             for edge in edges:
@@ -142,12 +141,27 @@ class Router:
         parts = [self.graph.edges[e][4][::d] for e, d in path]
         return np.concatenate([parts[0], *(p[1:] for p in parts[1:])])
 
-    def passed(self, a: int, b: int, path: list[tuple[int, int]]) -> list[int]:
-        """Stations next to the path, in travel order, without the two ends."""
-        seen: set[int] = set()
-        for edge, _ in path:
-            seen.update(self.edge_stations.get(edge, ()))
-        return [s for s in seen if s not in (a, b)]
+    def spot(self, edge: int, station: int) -> tuple[float, float]:
+        """(distance, position along the edge) of a station next to it. Kept, because many legs share an edge."""
+        if (edge, station) not in self.spots:
+            lonlat = self.graph.edges[edge][4]
+            self.spots[edge, station] = locate(project(lonlat[:, 0], lonlat[:, 1]), self.stations[station])
+        return self.spots[edge, station]
+
+    def passed(self, a: int, b: int, path: list[tuple[int, int]]) -> dict[int, tuple[float, float]]:
+        """Stations next to the path without its two ends: (distance, position along the path)."""
+        found: dict[int, tuple[float, float]] = {}
+        begin = 0.0
+        for edge, direction in path:
+            length = self.graph.edges[edge][2]
+            for station in self.edge_stations.get(edge, ()):
+                if station in (a, b):
+                    continue
+                gap, at = self.spot(edge, station)
+                if gap < found.get(station, (float("inf"), 0.0))[0]:
+                    found[station] = gap, begin + (at if direction > 0 else length - at)
+            begin += length
+        return found
 
 
 def locate(line: np.ndarray, point: np.ndarray) -> tuple[float, float]:
