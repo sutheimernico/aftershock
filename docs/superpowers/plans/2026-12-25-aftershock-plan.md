@@ -10,5 +10,22 @@
 9. [ ] Independent code and design review, fixes, README, final gate
 
 ## Outcome (2026-12-25)
-Open: 4 (connections dropped), 6 (residuals done, calibration not run), 7 (written, not run), 9 (code review done and serious
-findings fixed; design review, end-to-end tests and final gate missing). Details and next steps: `PROJECT.md`.
+Done: all tasks except the connections part of 4 (dropped: the data does not show them) and the ablations of 7. Deviations: a second
+scoring after a bug fix plus a confirmation on fresh days; case studies show that the what-if ranges are too narrow.
+Results: `README.md`. Open points: `PROJECT.md`.
+
+State review (screenshots at 1440 and 390 px, tour also at 820 px, each looked at; second look after the design review):
+
+| State | Verdict |
+|---|---|
+| start, closure ahead / running / over | ok after fix: held trains turn yellow while they wait, closure mark visible |
+| train card, chain, jump from the list | ok after fix: map moves above the card on a phone |
+| closure without effect | ok, says why and what to try |
+| two hours at Frankfurt | ok after fix: average per train instead of a sum of 500,000 minutes |
+| real day, station card, station on a phone | ok after fix: tap hits the station, not the track |
+| Stringline | ok after fix: waiting is a flat line, fields readable on a phone |
+| Track Record, top and end | ok |
+| search with and without hits, info text open | ok after fix |
+| data cannot be loaded | ok, checked by test only |
+| another day, reduced motion | ok, checked by test only |
+| keyboard focus on the timeline | ok after fix, clearly visible |

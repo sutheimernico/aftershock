@@ -11,24 +11,20 @@ Spec: `docs/superpowers/specs/2026-12-25-aftershock-design.md` · Plan: `docs/su
 - Observed and inferred links are distinguishable in data and UI. Gate green, demo starts with one command.
 
 ## Status
-2026-12-25 11:40, stopped. The night run lost 06:06 to 11:33 because the machine slept. Everything below is on `feat/v1`.
-- Works: ingest, network on real tracks, fit on 60 training days, turnaround check, engine (native, WASM), web app with
-  Red Signal, Backtrack and Stringline on one real day (2026-09-10).
-- **Not evaluated: no forecast score, no case studies, no engine timing on the final model.** Track Record says so in the UI.
-- Never run: end-to-end tests, full `scripts/gate.sh`. No independent design review. Last UI edits (labels, date picker,
-  timeline label, Stringline time window) were not looked at in a browser.
-- Simulated with the final fit (commit "fix(headways)", net.bin of 05:52): tree days 2026-02-04, 02-22, 03-10. All other
-  files in `.cache/forecasts/` are older and are redone automatically. Missing: 7 tree, 6 August and 14 test days.
+2026-12-25, afternoon: v1 complete on `feat/v1`, nothing pushed. Numbers with command and file: README, "Results".
+- Forecast scored on 14 test days, bug found through that score and fixed, scored again, then confirmed once on 7 fresh days. No
+  model change is allowed after that; new findings go to the list below.
+- 12 real standstills replayed. The what-if ranges are too narrow there (43 % instead of 80 %).
+- Code review and design review done by independent agents; findings fixed except the ones below.
 
-Next, in this order:
-1. `scripts/benchmark.py simulate full` until it stops exiting with 3 (27 days, about 1 minute each), then `score`. Test days
-   are fixed by `STEP`; if some are missing, score the complete ones in calendar order and state n. No model change after the
-   first test score.
-2. `scripts/cases.py`, then `export_web.py` with several test days; check the Track Record table in the browser.
-3. Regression test: a 30 minute closure dies out in a plausible time (headway bug, see Decisions).
-4. `npm run e2e`, then the full gate. Independent design review with screenshots at 1440, 820, 390.
-5. Ablations (`simulate no_turnarounds`, `run_only`), `scripts/bench_engine.sh`, frame rate on the integrated GPU.
-6. Open review points: re-ingest keeps old rows; cancellations count as known at the planned time; extra stops.
+Open, most important first:
+1. What-if ranges need the model's own error, not only its random draws. Needs new days to test on.
+2. 60 fps is only reached on the real day (`results/frames.json`); not measured on an unthrottled machine.
+3. The end-to-end suite passes on the integrated GPU; under software rendering it was not completed.
+4. Ablations (`simulate no_turnarounds`, `run_only`) were not run, so it is unknown which part of the network helps.
+5. From the code review: re-ingest keeps old rows; cancellations count as known at the planned time; extra stops; trains of the
+   previous day are missing after midnight.
+6. From the design review: no speed control on phones; on phones only two of the three results show before scrolling.
 
 ## Team
 | Role | Does | Model |
@@ -53,6 +49,10 @@ Next, in this order:
 - 2026-12-25 A canvas over the map is drawn by the CPU when WebGL is emulated: with SwiftShader an accelerated 2D canvas on
   top of WebGL stopped the page from producing frames. Not seen on a real GPU.
 - 2026-12-25 Connections between passengers' trains are not modelled; `scripts/connections.py` is a study that has not run on the final fit.
+
+- Second scoring after the bug fix, with a frozen list of fresh days as the headline: approved by the coordinator, 2026-12-25.
+- Fresh days are the last 7 usable, never scored days of the test period, not 7 days in a row: every third day had been scored.
+- "Extra minutes" summed over all stops was replaced by the average extra delay per train; the sum meant nothing to a visitor.
 
 ## Needs Nico
 - Decision on publishing (nothing is pushed). A look at the app on his own screen.
