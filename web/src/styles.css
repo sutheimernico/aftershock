@@ -139,6 +139,9 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 26px; border: 1px s
 
 .link::after { content: ""; position: absolute; inset: -10px -8px; }
 .plate { display: inline-block; vertical-align: 4px; margin-left: 4px; padding: 2px 6px; border: 1px solid var(--ink-soft); border-radius: 2px; font: 500 13px/1.2 "Barlow", sans-serif; }
+.speed { display: none; }
+.legend.onmap .plate { margin: 0; border-color: var(--track); padding: 1px 6px; }
+.legend.onmap, .credit { background: var(--panel); padding: 2px 6px; border-radius: 2px; }
 .legend.onmap { position: absolute; left: 366px; bottom: 104px; display: flex; gap: 14px; font-size: 13px; color: var(--track); text-shadow: 0 0 4px var(--panel), 0 0 4px var(--panel); pointer-events: none; }
 .credit { position: absolute; right: 18px; bottom: 104px; font-size: 12px; color: var(--track); text-shadow: 0 0 4px var(--panel), 0 0 4px var(--panel); pointer-events: none; }
 .head :focus-visible, .timeline :focus-visible { outline-color: var(--track); box-shadow: 0 0 0 2px var(--ink) !important; }
@@ -183,7 +186,11 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 26px; border: 1px s
 .lamps .on { background: var(--yellow); }
 
 
-.needle i { font-style: normal; }
+.needle i, .numbers i { font-style: normal; white-space: pre; }
+/* Low laptop screens: one scroll area instead of a list with a single row. */
+@media (max-height: 860px) {
+  .rows { overflow: visible; flex: none; margin-bottom: 0; }
+}
 @media (max-width: 1100px) {
   .diagram { left: 16px; }
   .desk, .wordmark, .card { width: 300px; }
@@ -197,16 +204,25 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 26px; border: 1px s
   .day select { width: 100%; height: 44px; padding: 0 18px 0 8px; appearance: none; text-overflow: clip;
     background: linear-gradient(45deg, transparent 50%, var(--ink) 50%) right 9px center / 5px 5px no-repeat,
       linear-gradient(-45deg, transparent 50%, var(--ink) 50%) right 4px center / 5px 5px no-repeat, var(--plate); }
-  .needle i { display: none; }
+  .needle i, .numbers i { display: none; }
   .head > .key { min-height: 44px; }
   .timeline { left: 0; right: 0; bottom: 0; height: calc(72px + env(safe-area-inset-bottom)); padding: 6px 10px calc(4px + env(safe-area-inset-bottom)); gap: 10px; border-radius: 0; z-index: 2; }
   .play { min-width: 44px; height: 44px; padding: 0 11px; }
   .legend.onmap { left: 12px; bottom: calc(78px + min(420px, 50dvh)); font-size: 12px; gap: 10px; }
-  .credit { top: 58px; bottom: auto; right: 12px; font-size: 11px; }
+  .credit { top: 58px; bottom: auto; right: 8px; padding: 2px 4px; white-space: nowrap; font-size: 11px; }
   .numbers dd { font-size: 20px; }
   .time { font-size: 30px; width: 68px; }
   .speeds { display: none; }
-  .desk { top: auto; left: 0; right: 0; bottom: calc(72px + env(safe-area-inset-bottom)); width: auto; height: min(420px, 50dvh); padding: 44px 14px 14px; border-radius: 6px 6px 0 0; overflow-y: auto; gap: 12px; }
+  .speed { display: block; width: 70px; padding: 0; font-size: 14px; color: var(--ink); flex: none; }
+  /* All three results side by side, so they show without scrolling. */
+  .numbers { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; column-gap: 8px; border: 0; margin-top: -4px; }
+  .numbers > div { display: flex; flex-direction: column; min-height: 0; border: 0; }
+  .numbers > div:has(.info-text) { position: relative; grid-column: 1 / -1; grid-row: 2; }
+  .numbers > div:has(.info-text) dd { position: absolute; top: 0; right: 0; }
+  .numbers dt { min-height: 0; line-height: 24px; font-size: 13px; }
+  .numbers dd { line-height: 24px; text-align: left; white-space: nowrap; font-size: 19px; }
+  .basis { margin-top: -4px; }
+  .desk { top: auto; left: 0; right: 0; bottom: calc(72px + env(safe-area-inset-bottom)); width: auto; height: min(420px, 50dvh); padding: 40px 14px 14px; border-radius: 6px 6px 0 0; overflow-y: auto; gap: 10px; }
   .desk.short { bottom: calc(72px + env(safe-area-inset-bottom)); }
   .desk.open { height: calc(100dvh - 72px - 64px); }
   .grip { display: block; position: absolute; top: 0; left: 0; right: 0; height: 44px; border: 0; background: none; }

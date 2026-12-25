@@ -31,7 +31,7 @@ const SHOWN = 7;
 
 export function TrainCard({ run, event, world, view, clock, closure, bands, result, onTrain, onClose, onCorridor }: Props) {
   const { traffic } = view;
-  const { chain, worst, value } = useMemo(() => {
+  const { chain, worst, value, isFixed } = useMemo(() => {
     // `result` only marks that the engine holds a new rerun.
     void result;
     const [first, end] = traffic.nodes(run);
@@ -48,7 +48,7 @@ export function TrainCard({ run, event, world, view, clock, closure, bands, resu
       const end = chain.findIndex((e) => traffic.extra(e.node) < 1);
       if (end > 0) chain = chain.slice(0, end);
     }
-    return { chain, worst, value: measure(worst) };
+    return { chain, worst, value: measure(worst), isFixed };
   }, [traffic, world, run, event, closure, result]);
 
   const range = bands?.peak.get(run);
@@ -60,7 +60,7 @@ export function TrainCard({ run, event, world, view, clock, closure, bands, resu
     <section className="card train" aria-label={`Zug ${world.runName(run)}`}>
       <CloseButton onClose={onClose} />
       <h2>
-        {world.runName(run)} <span className="plate">{closure ? "Modellrechnung" : "Echter Tag"}</span>
+        {world.runName(run)} <span className="plate">{closure ? "Simuliert" : "Beobachtet"}</span>
       </h2>
       <p>
         {world.origin(run)} – {world.destination(run)}
@@ -72,7 +72,7 @@ export function TrainCard({ run, event, world, view, clock, closure, bands, resu
         ) : (
           <span>
             <b>+{Math.round(value)} min</b> {closure ? "zusätzlich" : "zu spät"} in {where}
-            {closure && range && Math.round(range.low) !== Math.round(range.high) && (
+            {closure && !isFixed && range && Math.round(range.low) !== Math.round(range.high) && (
               <small>
                 {" "}
                 meist {Math.round(range.low)} bis {Math.round(range.high)}

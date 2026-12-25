@@ -1,3 +1,4 @@
+import { Camera } from "./map/camera";
 import { describe, expect, it } from "vitest";
 import { toChain } from "./chain";
 import { combine, quantile } from "./engine/ensemble";
@@ -51,6 +52,20 @@ describe("origin of a chain", () => {
     const step = (node: number, delay: number, added: number) => ({ node, cause: "run" as const, delay, added });
     const [origin] = toChain([step(9, 6, 1), step(8, 5, 5), step(7, 0, 0)], () => 1);
     expect([origin!.node, origin!.delay, origin!.jump!.minutes]).toEqual([8, 5, 5]);
+  });
+});
+
+describe("camera", () => {
+  /** Regression: choosing the same train again made the map black. */
+  it("stays valid when it flies to where it almost is", () => {
+    for (let i = 1; i < 400; i++) {
+      const camera = new Camera();
+      const scale = 0.0004 + i * 1.7e-5;
+      camera.jump([1000, 2000, scale]);
+      camera.fly([1000, 2000, scale * (1 + 2 ** -52)], 0, true);
+      camera.step(100);
+      expect(Number.isFinite(camera.x + camera.y + camera.scale)).toBe(true);
+    }
   });
 });
 

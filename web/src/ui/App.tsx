@@ -214,11 +214,14 @@ function Panel({ base, opened, loadingDay, onDay, onFailure }: PanelProps) {
       const wide = window.innerWidth >= 760;
       // The open sheet closes again when a train is chosen, so the map aims at the space above the closed one.
       const sheet = desk.current!.classList.contains("open") ? window.innerHeight * 0.5 - 72 : plate.top;
-      const card = document.querySelector(".card")?.getBoundingClientRect().top ?? Infinity;
+      const cover = document.querySelector(".card")?.getBoundingClientRect();
+      const card = cover?.top ?? Infinity;
+      // Next to the card, unless that leaves only a slit.
+      const beside = cover && cover.left - plate.right > 300 ? window.innerWidth - cover.left : 12;
       view.setInsets(
         wide
-          ? { left: plate.right, right: 12, top: 60, bottom: 100 }
-          : { left: 0, right: 0, top: 52, bottom: Math.max(0, window.innerHeight - Math.min(sheet, card)) },
+          ? { left: plate.right, right: beside, top: 60, bottom: 126 }
+          : { left: 0, right: 0, top: 76, bottom: Math.max(0, window.innerHeight - Math.min(sheet - 28, card)) },
       );
     };
     measure();
@@ -282,17 +285,18 @@ function Panel({ base, opened, loadingDay, onDay, onFailure }: PanelProps) {
         role="application"
         aria-label="Karte des Bahnnetzes. Pfeiltasten verschieben, Plus und Minus zoomen, 0 zeigt ganz Deutschland."
       />
-      {closed && !corridor && (
+      {!corridor && (
         <ul className="legend onmap" aria-label="Farben auf der Karte">
+          <li className="plate">{closed ? "Simuliert" : "Beobachtet"}</li>
           <li>
             <i style={{ background: lamp(5) }} /> ab 3 min
           </li>
           <li>
-            <i style={{ background: lamp(20) }} /> ab 15 min später durch die Sperrung
+            <i style={{ background: lamp(20) }} /> ab 15 min {closed ? "später durch die Sperrung" : "zu spät"}
           </li>
         </ul>
       )}
-      {!corridor && <p className="credit">Strecken © OpenStreetMap, Fahrplan: Deutsche Bahn. Kein Angebot der Bahn.</p>}
+      {!corridor && <p className="credit">Strecken © OpenStreetMap, Fahrplan: Deutsche Bahn. Kein Bahn-Angebot.</p>}
       <header className="head">
         <h1 className="wordmark">Aftershock</h1>
         <label className="day">

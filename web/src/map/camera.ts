@@ -82,7 +82,8 @@ export class Camera {
     const e = 1 - (1 - t) ** 3;
     this.scale = from[2] * (to[2] / from[2]) ** e;
     // Move the centre so that the target glides straight across the screen while zooming.
-    const w = to[2] === from[2] ? e : (1 / from[2] - 1 / this.scale) / (1 / from[2] - 1 / to[2]);
+    // Almost equal scales would divide zero by zero.
+    const w = Math.abs(to[2] / from[2] - 1) < 1e-6 ? e : (1 / from[2] - 1 / this.scale) / (1 / from[2] - 1 / to[2]);
     this.x = from[0] + (to[0] - from[0]) * w;
     this.y = from[1] + (to[1] - from[1]) * w;
     if (t === 1) this.flight = null;

@@ -91,7 +91,7 @@ export function Diagram(props: Props) {
     <section className="diagram" aria-label="Bildfahrplan">
       <header>
         <h2>
-          Stringline <span>Bildfahrplan der Strecke</span>
+          Stringline <em className="plate">{closure ? "Simuliert" : "Beobachtet"}</em> <span>Bildfahrplan der Strecke</span>
         </h2>
         <PlaceSearch atlas={world.atlas} label="von" value={name(ends[0])} onChoose={(p) => connect(p, ends[1])} />
         <PlaceSearch atlas={world.atlas} label="nach" value={name(ends[1])} onChoose={(p) => connect(ends[0], p)} />

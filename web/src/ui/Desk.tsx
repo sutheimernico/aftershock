@@ -1,7 +1,7 @@
 import { useEffect, useState, type Ref } from "react";
 import type { Clock } from "../clock";
 import type { Bands } from "../engine/ensemble";
-import type { Closure } from "../engine/session";
+import { MINUTE, type Closure } from "../engine/session";
 import { amount, amountRange, clock as hhmm, clockRange, duration, quarter } from "../format";
 import type { MapView } from "../map/mapview";
 import { lamp } from "../theme";
@@ -158,7 +158,7 @@ function Consequences({ world, result, closure, bands, train, onTrain }: Props &
       <dl className="numbers" data-draws={b?.draws ?? 0}>
         <div>
           <dt>
-            Züge später dran
+            Züge später<i> dran</i>
             <Info label="Züge später dran">
               So viele Züge sind durch die Sperrung irgendwo mindestens 3 Minuten später als am echten Tag.
             </Info>
@@ -167,7 +167,7 @@ function Consequences({ world, result, closure, bands, train, onTrain }: Props &
         </div>
         <div>
           <dt>
-            Im Schnitt später
+            Im Schnitt<i> später</i>
             <Info label="Im Schnitt später">
               So viele Minuten verliert ein betroffener Zug zusätzlich, gemessen dort, wo es ihn am schlimmsten trifft.
             </Info>
@@ -255,6 +255,8 @@ function Jumps({ world, hits, train, onTrain }: RowsProps & { train: number | nu
   const jumps = hits.filter((h) => h.parent >= 0 && h.downstream >= 5).sort((a, b) => b.downstream - a.downstream);
   if (jumps.length === 0) return <p className="quiet">Die Verspätung springt auf keinen anderen Zug über.</p>;
   const places = world.session.u16("place");
+  // The delay at the moment it jumps over, the same number the train card opens with.
+  const [times, base] = [world.session.i32("times"), world.session.i32("base")];
   return (
     <ol className="jumps">
       <li className="more">Oben steht, was die meisten weiteren Verspätungen auslöst.</li>
@@ -269,7 +271,7 @@ function Jumps({ world, hits, train, onTrain }: RowsProps & { train: number | nu
               {hhmm(firstTime(world, h.first))} {world.atlas.names[places[h.first]!]},{" "}
               {h.cause === "turnaround" ? sameTrain(world, h.run) : "muss dahinter warten"}
             </span>
-            <em>+{Math.round(h.peak)}</em>
+            <em>+{Math.round((times[h.first]! - base[h.first]!) / MINUTE)}</em>
           </button>
         </li>
       ))}

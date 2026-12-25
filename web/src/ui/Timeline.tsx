@@ -14,11 +14,13 @@ interface Props {
 }
 
 const PAD = 14;
+const SPEED_NAMES = ["Langsam", "Normal", "Schnell"];
 
 export function Timeline({ clock, wave, bands, closure }: Props) {
   const minute = useSyncExternalStore(clock.subscribe, () => Math.floor(clock.minute));
   const playing = useSyncExternalStore(clock.subscribe, () => clock.playing);
   const speed = useSyncExternalStore(clock.subscribe, () => clock.speed);
+  const step = SPEEDS.findIndex((s) => s === speed);
   const canvas = useRef<HTMLCanvasElement>(null);
   const hasPlayed = useRef(false);
   if (playing) hasPlayed.current = true;
@@ -54,10 +56,19 @@ export function Timeline({ clock, wave, bands, closure }: Props) {
       <div className="speeds" role="group" aria-label="Tempo">
         {SPEEDS.map((s, i) => (
           <button key={s} type="button" className="key" aria-pressed={s === speed} onClick={() => clock.setSpeed(s)}>
-            {["Langsam", "Normal", "Schnell"][i]}
+            {SPEED_NAMES[i]}
           </button>
         ))}
       </div>
+      {/* Phones have room for one button: it shows the speed and steps to the next. */}
+      <button
+        type="button"
+        className="key speed"
+        aria-label={`Tempo ${SPEED_NAMES[step]}, tippen für das nächste`}
+        onClick={() => clock.setSpeed(SPEEDS[(step + 1) % SPEEDS.length]!)}
+      >
+        {SPEED_NAMES[step]}
+      </button>
       <div className="track">
         <canvas ref={canvas} aria-hidden="true" />
         <div className="needle" style={{ left: `calc(${PAD}px + (100% - ${2 * PAD}px) * ${share})` }}>
