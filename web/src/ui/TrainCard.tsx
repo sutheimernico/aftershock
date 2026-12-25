@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { toChain, type ChainEntry } from "../chain";
+import { toChain, withoutPunctual, type ChainEntry } from "../chain";
 import type { Clock } from "../clock";
 import type { Bands } from "../engine/ensemble";
 import { NodeKind, type Closure } from "../engine/session";
@@ -42,12 +42,7 @@ export function TrainCard({ run, event, world, view, clock, closure, bands, resu
       if (traffic.isAlive(n) && traffic.kindOf(n) !== NodeKind.Pass && measure(n) > measure(worst)) worst = n;
     }
     const runs = world.session.u32("run").slice();
-    let chain = toChain(world.session.trace(worst, closure !== null), (n) => runs[n]!);
-    if (closure) {
-      // Behind the last train the closure still touches, the real day takes over.
-      const end = chain.findIndex((e) => traffic.extra(e.node) < 1);
-      if (end > 0) chain = chain.slice(0, end);
-    }
+    const chain = withoutPunctual(toChain(world.session.trace(worst, closure !== null), (n) => runs[n]!), measure);
     return { chain, worst, value: measure(worst), isFixed };
   }, [traffic, world, run, event, closure, result]);
 
@@ -71,6 +66,7 @@ export function TrainCard({ run, event, world, view, clock, closure, bands, resu
           <span>{closure ? "Von der Sperrung nicht betroffen" : "Den ganzen Weg pünktlich"}</span>
         ) : (
           <span>
+            {!isFixed && "höchstens "}
             <b>+{Math.round(value)} min</b> {closure ? "zusätzlich" : "zu spät"} in {where}
             {closure && !isFixed && range && Math.round(range.low) !== Math.round(range.high) && (
               <small>
@@ -134,12 +130,12 @@ interface LinkProps {
 
 function Link({ entry, next, world, view, closure, isAsked, onTrain }: LinkProps) {
   const { traffic } = view;
-  const place = world.atlas.names[traffic.placeOf(entry.node)]!;
-  const minutes = closure ? traffic.extra(entry.node) : entry.delay;
-  const at = traffic.time(entry.node);
+  const place = (node: number) => world.atlas.names[traffic.placeOf(node)]!;
+  const delay = (node: number) => (closure ? traffic.extra(node) : traffic.time(node) - traffic.plannedTime(node));
+  const at = traffic.time(entry.handover);
   return (
     <li className={next ? entry.cause : "origin"}>
-      <i style={{ background: lamp(minutes) }} aria-hidden="true" />
+      <i style={{ background: lamp(delay(entry.handover)) }} aria-hidden="true" />
       <div>
         {isAsked ? (
           <b>{world.runName(entry.run)}</b>
@@ -149,38 +145,43 @@ function Link({ entry, next, world, view, closure, isAsked, onTrain }: LinkProps
           </button>
         )}{" "}
         <span className="when">
-          {hhmm(at)} {place}
+          {hhmm(at)} {place(entry.handover)}
         </span>
-        <p>{reason(entry, next, world, closure)}</p>
+        <p>{reason(entry, next, world, closure, place, delay)}</p>
       </div>
-      <em>+{Math.max(0, Math.round(minutes))}</em>
+      <em>+{Math.max(0, Math.round(delay(entry.handover)))}</em>
     </li>
   );
 }
 
-function reason(entry: ChainEntry, next: ChainEntry | undefined, world: DayWorld, closure: Closure | null) {
-  const other = next ? world.runName(next.run) : "";
-  if (entry.cause === "closure" && closure) return `Steht vor der Sperrung ${targetName(world, closure)}.`;
-  if (entry.cause === "headway" && next) {
-    return (
-      <>
-        Muss hinter {other} warten. <small>Aus dem üblichen Abstand auf dieser Strecke geschlossen.</small>
-      </>
-    );
-  }
-  if (entry.cause === "turnaround" && next) {
+function reason(
+  entry: ChainEntry, next: ChainEntry | undefined, world: DayWorld, closure: Closure | null,
+  place: (node: number) => string, delay: (node: number) => number,
+) {
+  const missing = "Der Grund steht nicht in den Daten.";
+  if (entry.cause === "closure" && closure) return `Stand vor der Sperrung ${targetName(world, closure)}.`;
+  if (next && !entry.isDeadEnd && (entry.cause === "headway" || entry.cause === "turnaround")) {
+    const other = world.runName(next.run);
     const link = world.linkInto(entry.run);
+    const came = Math.round(delay(next.handover));
+    const had = Math.round(delay(entry.node));
+    const more = Math.round(delay(entry.handover)) - had;
     return (
       <>
-        Fährt mit dem Fahrzeug von {other}, das zu spät ankommt.{" "}
+        {entry.cause === "headway" ? `Musste in ${place(entry.node)} hinter ${other} warten.` : `Fährt mit dem Fahrzeug von ${other}, das zu spät ankam.`}{" "}
         <small>
-          {link?.published ? "Steht so im Fahrplan." : `Aus Gleis und Uhrzeit geschlossen, zu ${link?.belief ?? "?"} % sicher.`}
+          {entry.cause === "headway"
+            ? "Aus dem üblichen Abstand auf dieser Strecke geschlossen."
+            : link?.published
+              ? "Steht so im Fahrplan."
+              : `Aus Gleis und Uhrzeit geschlossen, zu ${link?.belief ?? "?"}\u00a0% sicher.`}
         </small>
+        {!closure && came + 1 < had && ` Das erklärt ${came} von ${had} min, der Rest steht nicht in den Daten.`}
+        {!closure && more >= 3 && ` Danach verlor er noch ${more} min.${came + 1 < had ? "" : ` ${missing}`}`}
       </>
     );
   }
-  if (entry.jump) {
-    return `Verliert hier ${Math.round(entry.jump.minutes)} min. Der Grund steht nicht in den Daten.`;
-  }
-  return "Verliert unterwegs immer wieder etwas Zeit. Der Grund steht nicht in den Daten.";
+  if (entry.jump) return `Größter Verlust: ${Math.round(entry.jump.minutes)} min in ${place(entry.jump.node)}. ${missing}`;
+  if (entry.isDeadEnd) return `Hatte in ${place(entry.node)} schon +${Math.round(delay(entry.node))} min. ${missing}`;
+  return `Verlor unterwegs immer wieder etwas Zeit. ${missing}`;
 }

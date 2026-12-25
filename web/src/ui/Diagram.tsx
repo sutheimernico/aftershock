@@ -86,7 +86,15 @@ export function Diagram(props: Props) {
     setSpan([pivot - length * share, pivot + length * (1 - share)]);
   };
   const name = (p: number | undefined) => (p === undefined ? "" : world.atlas.names[p]!);
-  const hitCount = result && closure ? result.hits.filter((h) => h.peak >= 3 && paths.some((p) => p.run === h.run)).length : 0;
+  const hit = new Set(result && closure ? result.hits.filter((h) => h.peak >= 3).map((h) => h.run) : []);
+  const affected = paths.filter((p) => hit.has(p.run) && Array.from(p.nodes).some((n) => view.traffic.extra(n) >= 3));
+  const hitCount = new Set(affected.map((p) => p.run)).size;
+  const { traffic } = view;
+  const shownCount = new Set(
+    affected
+      .filter((p) => Array.from(p.nodes).some((n) => traffic.extra(n) >= 3 && traffic.time(n) >= span[0] && traffic.time(n) <= span[1]))
+      .map((p) => p.run),
+  ).size;
   return (
     <section className="diagram" aria-label="Bildfahrplan">
       <header>
@@ -109,8 +117,8 @@ export function Diagram(props: Props) {
         {lost
           ? "Zwischen diesen Bahnhöfen fährt an diesem Tag nichts durch."
           : closure
-            ? `Jede Linie ist ein Zug. Dünn: so fuhr er wirklich. Gelb und rot: so führe er mit der Sperrung. Hier ${hitCount === 1 ? "trifft es einen Zug" : `trifft es ${hitCount} Züge`}.`
-            : "Jede Linie ist ein Zug. Gelb und rot: zu spät."}
+            ? `Jede Linie ist ein Zug. Dünn: so fuhr er wirklich. Farbig: so führe er mit der Sperrung, gelb ab 3, rot ab 15 min später. Betroffen: ${hitCount} am ganzen Tag, ${shownCount} in diesem Ausschnitt.`
+            : "Jede Linie ist ein Zug. Gelb: ab 3 min zu spät, rot: ab 15 min."}
       </p>
       <canvas
         ref={canvas}
@@ -229,20 +237,36 @@ function draw(el: HTMLCanvasElement, scene: Scene): void {
   c.clip();
   if (closure) paintClosure(c, closure, scene, x, y);
 
+  /** Adds the way from event i - 1 to event i. */
+  const leg = (path: Path, i: number, time: (n: number) => number) => {
+    const [n, m] = [path.nodes[i]!, path.nodes[i - 1]!];
+    c.lineTo(x(time(m)), y(path.at[i - 1]!));
+    // As on the map: a held train runs up to the signal and stands there, it does not crawl.
+    const usual = legIfHeld(time(n) - time(m), traffic.baseTime(n) - traffic.baseTime(m));
+    if (usual !== null && path.at[i] !== path.at[i - 1]) {
+      const stop = y(path.at[i - 1]! + (path.at[i]! - path.at[i - 1]!) * SIGNAL_STOP);
+      c.lineTo(x(time(m) + usual * SIGNAL_STOP), stop);
+      c.lineTo(x(time(n) - usual * (1 - SIGNAL_STOP)), stop);
+    }
+    c.lineTo(x(time(n)), y(path.at[i]!));
+  };
   const trace = (path: Path, time: (n: number) => number) => {
     c.beginPath();
-    for (let i = 0; i < path.nodes.length; i++) {
-      const [n, m] = [path.nodes[i]!, path.nodes[i - 1] ?? 0];
-      // As on the map: a held train runs up to the signal and stands there, it does not crawl.
-      const usual = i === 0 ? null : legIfHeld(time(n) - time(m), traffic.baseTime(n) - traffic.baseTime(m));
-      if (usual !== null && path.at[i] !== path.at[i - 1]) {
-        const stop = y(path.at[i - 1]! + (path.at[i]! - path.at[i - 1]!) * SIGNAL_STOP);
-        c.lineTo(x(time(m) + usual * SIGNAL_STOP), stop);
-        c.lineTo(x(time(n) - usual * (1 - SIGNAL_STOP)), stop);
-      }
-      c.lineTo(x(time(n)), y(path.at[i]!));
-    }
+    for (let i = 1; i < path.nodes.length; i++) leg(path, i, time);
     c.stroke();
+  };
+  const lateness = (n: number) => (closure ? traffic.extra(n) : traffic.baseTime(n) - traffic.plannedTime(n));
+  /** Coloured by the delay at each point, the same number card and map show there. */
+  const traceLamps = (path: Path, from: number) => {
+    for (let i = 1; i < path.nodes.length; i++) {
+      const color = lamp(lateness(path.nodes[i]!));
+      if (lateness(path.nodes[i]!) < from) continue;
+      c.beginPath();
+      c.strokeStyle = color;
+      leg(path, i, (n) => traffic.time(n));
+      while (i + 1 < path.nodes.length && lamp(lateness(path.nodes[i + 1]!)) === color) leg(path, ++i, (n) => traffic.time(n));
+      c.stroke();
+    }
   };
   const visible = paths.filter((p) => {
     const start = traffic.baseTime(p.nodes[0]!);
@@ -255,26 +279,14 @@ function draw(el: HTMLCanvasElement, scene: Scene): void {
   c.globalAlpha = 0.45;
   for (const p of visible) trace(p, (n) => traffic.baseTime(n));
   c.globalAlpha = 1;
-  const lateness = (p: Path) => {
-    const last = p.nodes.at(-1)!;
-    return closure
-      ? Math.max(...Array.from(p.nodes, (n) => traffic.extra(n)))
-      : traffic.baseTime(last) - traffic.plannedTime(last);
-  };
-  for (const p of visible) {
-    const value = lateness(p);
-    if (value < 3) continue;
-    c.strokeStyle = lamp(value);
-    c.lineWidth = 1.75;
-    trace(p, (n) => traffic.time(n));
-  }
+  c.lineWidth = 1.75;
+  for (const p of visible) traceLamps(p, 3);
   for (const p of visible.filter((v) => v.run === train)) {
     c.strokeStyle = INK;
     c.lineWidth = 7;
     trace(p, (n) => traffic.time(n));
-    c.strokeStyle = lamp(lateness(p));
     c.lineWidth = 4;
-    trace(p, (n) => traffic.time(n));
+    traceLamps(p, -Infinity);
     const [n, v] = [p.nodes[0]!, p.at[0]!];
     const text = world.runName(p.run);
     c.font = `600 14px ${FONT}`;

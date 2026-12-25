@@ -7,7 +7,7 @@ import type { MapView } from "../map/mapview";
 import { lamp } from "../theme";
 import type { DayWorld } from "../world";
 import type { Mode, Result } from "./App";
-import { Info } from "./Info";
+import { Metric } from "./Info";
 import { PlaceSearch } from "./PlaceSearch";
 
 const LIST = 80;
@@ -23,6 +23,8 @@ interface Props {
   result: Result | null;
   bands: { bands: Bands; done: boolean } | null;
   train: number | null;
+  /** How the model did on real closures. */
+  caution: string;
   onClosure: (closure: Closure) => void;
   onMode: (mode: Mode) => void;
   onTrain: (run: number, minute?: number, node?: number) => void;
@@ -49,16 +51,18 @@ export function Desk(props: Props) {
   const length = closure ? closure.until - closure.from : 30;
   return (
     <aside ref={props.ref} className={`desk ${open ? "open" : ""} ${mode === "real" ? "short" : ""}`} aria-label="Sperrung und Folgen">
-      <button type="button" className="grip" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="visually-hidden">{open ? "Weniger zeigen" : "Mehr zeigen"}</span>
-      </button>
-      <div className="switch" role="group" aria-label="Ansicht">
-        <button type="button" aria-pressed={mode === "real"} onClick={() => onMode("real")}>
-          Echter Tag
+      <div className="top">
+        <button type="button" className="grip" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <span className="visually-hidden">{open ? "Weniger zeigen" : "Mehr zeigen"}</span>
         </button>
-        <button type="button" aria-pressed={mode === "closed"} onClick={() => onMode("closed")}>
-          Mit Sperrung
-        </button>
+        <div className="switch" role="group" aria-label="Ansicht">
+          <button type="button" aria-pressed={mode === "real"} onClick={() => onMode("real")}>
+            Echter Tag
+          </button>
+          <button type="button" aria-pressed={mode === "closed"} onClick={() => onMode("closed")}>
+            Mit Sperrung
+          </button>
+        </div>
       </div>
       {mode === "real" ? (
         <RealDay world={world} />
@@ -66,7 +70,8 @@ export function Desk(props: Props) {
         <>
           <div className="controls">
             <h2>
-              Red Signal <span>Sperr einen Bahnhof: Wer kommt später?</span>
+              Red Signal <em className="plate">Simuliert</em>
+              <span>Sperr einen Bahnhof: Wer kommt später?</span>
             </h2>
             <PlaceSearch
               atlas={world.atlas}
@@ -77,6 +82,7 @@ export function Desk(props: Props) {
                 const from = closure?.from ?? quarter(clock.minute);
                 onClosure({ kind: "place", id, from, until: from + length });
                 setOpen(false);
+                document.querySelector(".desk")?.scrollTo(0, 0);
                 view?.flyToPlace(id, 0.0016);
               }}
             />
@@ -140,7 +146,7 @@ function RealDay({ world }: { world: DayWorld }) {
   );
 }
 
-function Consequences({ world, result, closure, bands, train, onTrain }: Props & { result: Result; closure: Closure }) {
+function Consequences({ caution, world, result, closure, bands, train, onTrain }: Props & { result: Result; closure: Closure }) {
   const [tab, setTab] = useState<"trains" | "jumps">("trains");
   const { wave, hits } = result;
   const b = bands?.bands;
@@ -156,42 +162,23 @@ function Consequences({ world, result, closure, bands, train, onTrain }: Props &
   return (
     <>
       <dl className="numbers" data-draws={b?.draws ?? 0}>
-        <div>
-          <dt>
-            Züge später<i> dran</i>
-            <Info label="Züge später dran">
-              So viele Züge sind durch die Sperrung irgendwo mindestens 3 Minuten später als am echten Tag.
-            </Info>
-          </dt>
-          <dd>{b ? amountRange(b.hit) : `etwa ${amount(wave.hit)}`}</dd>
-        </div>
-        <div>
-          <dt>
-            Im Schnitt<i> später</i>
-            <Info label="Im Schnitt später">
-              So viele Minuten verliert ein betroffener Zug zusätzlich, gemessen dort, wo es ihn am schlimmsten trifft.
-            </Info>
-          </dt>
-          <dd>{b ? amountRange(b.typical) : `etwa ${amount(typical)}`} min</dd>
-        </div>
-        <div>
-          <dt>
-            Wieder ruhig
-            <Info label="Wieder ruhig">
-              Ab dann ist weniger als ein Zwanzigstel der größten Welle übrig. Ausfälle und Umleitungen, mit denen die
-              Leitstelle gegensteuert, rechnet das Modell nicht mit.
-            </Info>
-          </dt>
-          <dd>{b?.calm ? clockRange(b.calm) : `gegen ${hhmm(quarter(wave.calm ?? closure.until))}`}</dd>
-        </div>
+        <Metric label="Züge später" more=" dran" value={b ? amountRange(b.hit) : `etwa ${amount(wave.hit)}`}>
+          So viele Züge sind durch die Sperrung irgendwo mindestens 3 Minuten später als am echten Tag.
+        </Metric>
+        <Metric label="Im Schnitt" more=" später" value={`${b ? amountRange(b.typical) : `etwa ${amount(typical)}`} min`}>
+          So viele Minuten verliert ein betroffener Zug zusätzlich, gemessen dort, wo es ihn am schlimmsten trifft.
+        </Metric>
+        <Metric
+          label="Wieder ruhig"
+          value={b?.calm ? clockRange(b.calm) : `gegen ${hhmm(quarter(wave.calm ?? closure.until))}`}
+        >
+          Ab dann ist weniger als ein Zwanzigstel der größten Welle übrig. Ausfälle und Umleitungen, mit denen die
+          Leitstelle gegensteuert, rechnet das Modell nicht mit.
+        </Metric>
       </dl>
       <p className="basis">
-        Modellrechnung ohne Ausfälle und Umleitungen, in echt kam es oft schlimmer.{" "}
-        {!b
-          ? "Rechnet noch …"
-          : bands.done
-            ? `Die Spanne deckt 8 von 10 der ${b.draws} Durchläufe ab.`
-            : `Rechnet noch, ${b.draws} Durchläufe sind fertig.`}
+        {!bands?.done && `Rechnet noch, ${b?.draws ?? 0} von 200 Durchläufen fertig. `}
+        Modellrechnung ohne Ausfälle und Umleitungen. {caution}
       </p>
       <div className="tabs" role="tablist" aria-label="Folgen">
         <button type="button" role="tab" id="tab-trains" aria-controls="folgen" aria-selected={tab === "trains"} onClick={() => setTab("trains")}>

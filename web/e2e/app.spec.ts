@@ -14,7 +14,7 @@ interface Probe {
       };
       scene: { train: number };
     };
-    clock: { minute: number; seek(m: number): void; playing: boolean };
+    clock: { minute: number; speed: number; seek(m: number): void; playing: boolean };
     world: { atlas: { names: string[]; x: Int32Array; y: Int32Array } };
   };
 }
@@ -226,4 +226,20 @@ test("with reduced motion the map jumps instead of flying", async ({ page }) => 
   expect(first.scale).not.toBe(before.scale);
   await page.waitForTimeout(700);
   expect(await camera(page)).toEqual(first);
+});
+
+test("on a phone all three results show without scrolling, and the speed can be changed", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const bar = (await page.locator(".timeline").boundingBox())!;
+  for (const value of await page.locator(".numbers dd").all()) {
+    const box = (await value.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+  }
+  const speed = () => page.evaluate(() => (window as unknown as Probe).aftershock.clock.speed);
+  const before = await speed();
+  await page.getByRole("button", { name: /^Tempo Normal/ }).click();
+  expect(await speed()).toBeGreaterThan(before);
+  await expect(page.getByRole("button", { name: /^Tempo Schnell/ })).toBeVisible();
 });

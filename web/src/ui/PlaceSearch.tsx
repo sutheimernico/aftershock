@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Atlas } from "../world";
 
 const fold = (text: string) =>
-  text.toLowerCase().replaceAll("ä", "ae").replaceAll("ö", "oe").replaceAll("ü", "ue").replaceAll("ß", "ss");
+  text.toLowerCase().replaceAll("ä", "ae").replaceAll("ö", "oe").replaceAll("ü", "ue").replaceAll("ß", "ss").replace(/[()\s]+/g, " ");
 
 export function searchPlaces(names: string[], query: string, limit = 8): number[] {
   const wanted = fold(query.trim());

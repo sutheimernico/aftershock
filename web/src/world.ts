@@ -70,7 +70,8 @@ export class Atlas {
   readonly neighbours: [number, number][][];
 
   constructor(pack: Pack, names: string[]) {
-    this.names = names;
+    // The data writes "Frankfurt(Main)Hbf".
+    this.names = names.map((n) => n.replace(/(\S)\(/g, "$1 (").replace(/\)(\p{L})/gu, ") $1"));
     this.x = pack.place_x as Int32Array;
     this.y = pack.place_y as Int32Array;
     this.weight = pack.place_weight as Float32Array;

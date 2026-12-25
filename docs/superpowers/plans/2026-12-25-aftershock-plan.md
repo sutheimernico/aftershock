@@ -29,3 +29,14 @@ State review (screenshots at 1440 and 390 px, tour also at 820 px, each looked a
 | data cannot be loaded | ok, checked by test only |
 | another day, reduced motion | ok, checked by test only |
 | keyboard focus on the timeline | ok after fix, clearly visible |
+
+Polish round, same day (20 states at 1440x900, 1280x800, 820x1180 and 390x844; marks in PROJECT.md):
+
+| State | Verdict |
+|---|---|
+| same train chosen twice | ok after fix: the map went black (zero divided by zero in the camera) |
+| real train, Backtrack | ok after fix: a punctual train was named as the cause; unexplained minutes are now stated |
+| Stringline | ok after fix: coloured by the delay at each point, not by the worst of the line |
+| phone, start | ok after fix: speed can be changed, all three results show without scrolling |
+| train card at 820 px | ok after fix: docks below the map instead of covering the train |
+| keyboard focus on the mode switch | ok after fix: the ring was clipped |

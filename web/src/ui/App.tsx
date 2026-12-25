@@ -15,6 +15,13 @@ import { TrainCard } from "./TrainCard";
 
 const DRAWS = 200;
 /** What people see first: the example from the project's headline. */
+function caution({ cases }: Loaded["index"]): string {
+  if (!cases) return "";
+  const worse = cases.cases.filter((c) => (c.direct.mean_predicted ?? 0) < (c.direct.mean_delay ?? 0)).length;
+  const often = worse === cases.cases.length ? "jedes Mal" : `${worse}-mal`;
+  return `Bei ${cases.cases.length} echten Sperrungen kam es ${often} schlimmer. Die Spannen sind zu eng.`;
+}
+
 const EXAMPLE = { place: "Hannover Hbf", from: 8 * 60, until: 8 * 60 + 30 };
 
 export type Mode = "real" | "closed";
@@ -188,6 +195,11 @@ function Panel({ base, opened, loadingDay, onDay, onFailure }: PanelProps) {
     return () => clearTimeout(wait);
   }, [closure]);
 
+  // A phone shows the country too small to see the first trains stop, so it starts at the closed station.
+  useEffect(() => {
+    if (view && window.innerWidth < 760) view.flyToPlace(world.atlas.names.indexOf(EXAMPLE.place), 0.0011);
+  }, [view, world]);
+
   const closed = mode === "closed" && closure !== null;
   // During render, not in an effect: the train card below reads the times of the chosen world while it renders.
   useMemo(() => {
@@ -213,14 +225,15 @@ function Panel({ base, opened, loadingDay, onDay, onFailure }: PanelProps) {
       const plate = desk.current!.getBoundingClientRect();
       const wide = window.innerWidth >= 760;
       // The open sheet closes again when a train is chosen, so the map aims at the space above the closed one.
-      const sheet = desk.current!.classList.contains("open") ? window.innerHeight * 0.5 - 72 : plate.top;
+      const sheet = desk.current!.classList.contains("open") ? window.innerHeight - 72 - Math.min(436, window.innerHeight * 0.52) : plate.top;
       const cover = document.querySelector(".card")?.getBoundingClientRect();
       const card = cover?.top ?? Infinity;
       // Next to the card, unless that leaves only a slit.
+      const isDocked = cover !== undefined && cover.left < plate.right + 60;
       const beside = cover && cover.left - plate.right > 300 ? window.innerWidth - cover.left : 12;
       view.setInsets(
         wide
-          ? { left: plate.right, right: beside, top: 60, bottom: 126 }
+          ? { left: plate.right, right: beside, top: window.innerWidth <= 1100 ? 116 : 60, bottom: isDocked ? window.innerHeight - cover.top : 126 }
           : { left: 0, right: 0, top: 76, bottom: Math.max(0, window.innerHeight - Math.min(sheet - 28, card)) },
       );
     };
@@ -292,11 +305,14 @@ function Panel({ base, opened, loadingDay, onDay, onFailure }: PanelProps) {
             <i style={{ background: lamp(5) }} /> ab 3 min
           </li>
           <li>
-            <i style={{ background: lamp(20) }} /> ab 15 min {closed ? "später durch die Sperrung" : "zu spät"}
+            <i style={{ background: lamp(20) }} /> <span>
+              ab 15 min {closed ? "später" : "zu spät"}
+              {closed && <em> durch die Sperrung</em>}
+            </span>
           </li>
         </ul>
       )}
-      {!corridor && <p className="credit">Strecken © OpenStreetMap, Fahrplan: Deutsche Bahn. Kein Bahn-Angebot.</p>}
+      {!corridor && <p className="credit"><i>Strecken </i>© OpenStreetMap, <i>Fahrplan: </i>Deutsche Bahn. Kein Bahn-Angebot.</p>}
       <header className="head">
         <h1 className="wordmark">Aftershock</h1>
         <label className="day">
@@ -324,6 +340,7 @@ function Panel({ base, opened, loadingDay, onDay, onFailure }: PanelProps) {
         result={result}
         bands={currentBands}
         train={train}
+        caution={caution(base.index)}
         onClosure={setClosure}
         onMode={setMode}
         onTrain={showTrain}

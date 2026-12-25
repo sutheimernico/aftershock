@@ -2,27 +2,40 @@ import { useId, useState, type ReactNode } from "react";
 
 const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" });
 
-/** Small "i" next to a number. Opens one sentence below it. */
-export function Info({ label, children }: { label: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+interface Props {
+  label: string;
+  /** Rest of the label, dropped where three results share a line. */
+  more?: string;
+  value: ReactNode;
+  children: ReactNode;
+}
+
+/** One result in a `dl`: label with a small "i", value, and on demand a sentence that says what it means. */
+export function Metric({ label, more = "", value, children }: Props) {
+  const [isOpen, setIsOpen] = useState(false);
   const id = useId();
   return (
-    <>
-      <button
-        type="button"
-        className="info"
-        aria-label={`Was heißt „${label}“?`}
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen(!open)}
-      >
-        i
-      </button>
-      {open && (
-        <p id={id} className="info-text" ref={intoView}>
+    <div>
+      <dt>
+        {label}
+        <i>{more}</i>
+        <button
+          type="button"
+          className="info"
+          aria-label={`Was heißt „${label}${more}“?`}
+          aria-expanded={isOpen}
+          aria-controls={id}
+          onClick={() => setIsOpen(!isOpen)}
+        >
+          i
+        </button>
+      </dt>
+      <dd className="value">{value}</dd>
+      {isOpen && (
+        <dd id={id} className="info-text" ref={intoView}>
           {children}
-        </p>
+        </dd>
       )}
-    </>
+    </div>
   );
 }

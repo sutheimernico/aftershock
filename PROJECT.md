@@ -24,7 +24,20 @@ Open, most important first:
 4. Ablations (`simulate no_turnarounds`, `run_only`) were not run, so it is unknown which part of the network helps.
 5. From the code review: re-ingest keeps old rows; cancellations count as known at the planned time; extra stops; trains of the
    previous day are missing after midnight.
-6. From the design review: no speed control on phones; on phones only two of the three results show before scrolling.
+6. Design mark is 3.8, below the target of 4.0. Open from the last marking: the results stand as a tight range above the note that
+   the ranges are too narrow; the train list starts below the fold on laptops; the ring around "Abspielen" looks like keyboard
+   focus; map names cut at the edge of a phone; single words on a last line at 820 px; "höchstens" reads like an estimate; no
+   sentence under the name that says what Aftershock is; the ring does not show how many trains wait.
+
+### Design marks (one independent reviewer per row, rubric `anti-slop` section 5, from stills; motion never marked)
+| When | Mark of 5 | Result |
+|---|---|---|
+| first review, v1 | 3.3 | fail |
+| polish round, before fixes | 3.5 | fail, one knock-out (phone text and tap sizes) |
+| polish round, after fixes, same reviewer | 3.8 | fail, no knock-out left |
+
+Fixed after the last mark and therefore not marked: Backtrack named a "largest loss" of 3 min for a train that was 51 min late
+before the trace broke off; the buttons of the train card were cut on phones.
 
 ## Team
 | Role | Does | Model |

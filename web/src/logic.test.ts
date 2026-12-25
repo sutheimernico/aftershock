@@ -1,6 +1,6 @@
 import { Camera } from "./map/camera";
 import { describe, expect, it } from "vitest";
-import { toChain } from "./chain";
+import { toChain, withoutPunctual } from "./chain";
 import { combine, quantile } from "./engine/ensemble";
 import { parsePack } from "./engine/pack";
 import { amount, amountRange, clock, clockRange, duration, rounded } from "./format";
@@ -47,11 +47,34 @@ describe("chain", () => {
   });
 });
 
-describe("origin of a chain", () => {
-  it("is the event with the largest unexplained loss, with the delay it had there", () => {
-    const step = (node: number, delay: number, added: number) => ({ node, cause: "run" as const, delay, added });
-    const [origin] = toChain([step(9, 6, 1), step(8, 5, 5), step(7, 0, 0)], () => 1);
-    expect([origin!.node, origin!.delay, origin!.jump!.minutes]).toEqual([8, 5, 5]);
+describe("a chain", () => {
+  const step = (node: number, cause: "run" | "headway", delay: number, added: number) => ({ node, cause, delay, added });
+  const late = new Map([[9, 51], [8, 40], [3, 0], [2, 34]]);
+  const delayAt = (node: number) => late.get(node) ?? 0;
+
+  it("keeps the event through which a train passed its delay on", () => {
+    const [asked] = toChain([step(9, "run", 51, 11), step(8, "headway", 40, 6), step(2, "run", 34, 5)], (n) => (n > 5 ? 1 : 0));
+    expect([asked!.handover, asked!.node]).toEqual([9, 8]);
+  });
+
+  /** Regression: "+51, has to wait behind RB59", and RB59 was punctual. */
+  it("never names a punctual train as the reason", () => {
+    const chain = toChain([step(9, "run", 51, 11), step(8, "headway", 40, 40), step(3, "run", 0, 0)], (n) => (n > 5 ? 1 : 0));
+    const cut = withoutPunctual(chain, delayAt);
+    expect(cut.map((e) => [e.run, e.isDeadEnd])).toEqual([[1, true]]);
+  });
+
+  /** Regression: "+66, largest loss 3 min", while the train already had +40 where the trace broke off. */
+  it("names no largest loss when more was lost before the trace broke off", () => {
+    const steps = (lost: number) => [step(9, "run", 51, lost), step(8, "headway", 40, 40), step(3, "run", 0, 0)];
+    const jump = (lost: number) => withoutPunctual(toChain(steps(lost), (n) => (n > 5 ? 1 : 0)), delayAt)[0]!.jump;
+    expect(jump(3)).toBeNull();
+    expect(jump(45)).toEqual({ node: 9, minutes: 45 });
+  });
+
+  it("stays whole while every train in it was late", () => {
+    const chain = toChain([step(8, "headway", 40, 6), step(2, "run", 34, 5)], (n) => (n > 5 ? 1 : 0));
+    expect(withoutPunctual(chain, delayAt)).toEqual(chain);
   });
 });
 

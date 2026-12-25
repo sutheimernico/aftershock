@@ -43,7 +43,7 @@ export function Timeline({ clock, wave, bands, closure }: Props) {
   const peak = (from: number, to: number) => (wave ? wave.curve.slice(Math.max(0, from), to).reduce((a, b) => Math.max(a, b), 0) : 0);
   const isLeft = share > 0.8 || (room > 200 && peak(bin - 48, bin) < peak(bin + 1, bin + 49));
   return (
-    <section className="timeline" aria-label="Uhrzeit">
+    <section className={`timeline ${hasPlayed.current ? "" : "fresh"}`} aria-label="Uhrzeit">
       <button type="button" className="key play" aria-label={playing ? "Anhalten" : "Abspielen"} onClick={() => clock.play(!playing)}>
         <svg viewBox="0 0 20 20" aria-hidden="true">
           {playing ? <path d="M5 3h3.5v14H5zM11.5 3H15v14h-3.5z" /> : <path d="M5 2.5 17 10 5 17.5z" />}
@@ -72,7 +72,7 @@ export function Timeline({ clock, wave, bands, closure }: Props) {
       <div className="track">
         <canvas ref={canvas} aria-hidden="true" />
         <div className="needle" style={{ left: `calc(${PAD}px + (100% - ${2 * PAD}px) * ${share})` }}>
-          {level >= 1 && <span className={isLeft ? "left" : ""}>+{amount(level)} min<i>, alle Züge zusammen</i></span>}
+          {level >= 1 && <span className={isLeft ? "left" : ""}><b>alle: </b>+{amount(level)} min<i>, alle Züge zusammen</i></span>}
         </div>
         <input
           type="range"

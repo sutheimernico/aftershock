@@ -239,7 +239,7 @@ export class MapView {
     const at = i * STRIDE;
     const [x = 0, y = 0, delay = 0, extra = 0] = this.traffic.instances.subarray(at, at + 4);
     const minutes = this.scene.wave ? extra : delay;
-    const text = `${this.world.runName(train)}  +${Math.round(minutes)}`;
+    const text = `${this.world.runName(train)}  jetzt +${Math.round(minutes)}`;
     return [{ x, y, text, color: lamp(minutes) }];
   }
 

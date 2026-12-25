@@ -173,7 +173,7 @@ function Cases({ studies }: { studies: CaseStudies }) {
     <>
       <h3>Echte Sperrungen nachgerechnet</h3>
       <p>
-        An {direct.cases} Testtagen stand ein Bahnhof wirklich still. Das Modell kennt den Tag bis zehn Minuten danach und
+        Dafür sind {direct.cases} andere Testtage ausgesucht: Dort stand ein Bahnhof wirklich still. Das Modell kennt den Tag bis zehn Minuten danach und
         bekommt gesagt, wie lange es noch dauert.
       </p>
       <p>
