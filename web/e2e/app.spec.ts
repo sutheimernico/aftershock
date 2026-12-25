@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+const patience = Number(process.env.E2E_PATIENCE ?? 1);
+
 /** `?probe` exposes the map for assertions on what is really drawn. */
 interface Probe {
   aftershock: {
@@ -22,7 +24,7 @@ async function open(page: Page) {
   page.on("pageerror", (e) => problems.push(e.message));
   page.on("console", (m) => m.type() === "error" && problems.push(m.text()));
   await page.goto("/?probe");
-  await expect(page.locator('.numbers[data-draws="200"]')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('.numbers[data-draws="200"]')).toBeVisible({ timeout: 60_000 * patience });
   return problems;
 }
 
@@ -69,7 +71,7 @@ test("a longer closure hits more trains, another station gives other trains", as
   const hits = () => page.locator(".rows li button b").allTextContents();
   const short = parseInt(await firstNumber(page), 10);
   await page.getByRole("button", { name: "2 h", exact: true }).click();
-  await expect(page.locator('.numbers[data-draws="200"]')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('.numbers[data-draws="200"]')).toBeVisible({ timeout: 60_000 * patience });
   expect(parseInt(await firstNumber(page), 10)).toBeGreaterThan(short);
 
   const before = await hits();

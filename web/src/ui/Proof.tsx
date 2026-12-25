@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { clock } from "../format";
-import type { BenchmarkRow, CaseStudies, Index } from "../world";
+import type { Benchmark, CaseStudies, Index } from "../world";
 
 const MODELS = [
   { id: "hybrid", name: "Netz + Lernverfahren" },
@@ -13,7 +13,20 @@ const HORIZONS = ["15", "30", "60", "120"];
 const SLICES = [
   { id: "all", name: "Alle Züge" },
   { id: "running_late_5", name: "Schon 5 min zu spät" },
+  { id: "long_distance", name: "Fernzüge" },
 ];
+
+const SETS = {
+  fresh: { name: "Frische Tage", note: "Diese Tage hat vor der letzten Fassung niemand ausgewertet. Das ist die Zahl, die zählt." },
+  first: {
+    name: "Erste Messung",
+    note: "Hier fiel ein Programmierfehler auf: Fernzüge zwischen zwei weit entfernten Halten galten als stehengeblieben.",
+  },
+  fixed: {
+    name: "Gleiche Tage, Fehler behoben",
+    note: "Dieselben Tage wie bei der ersten Messung. Weil der Fehler an ihnen gefunden wurde, sind sie kein unberührter Test mehr.",
+  },
+};
 
 const one = (value: number, digits = 1) => value.toFixed(digits).replace(".", ",");
 
@@ -30,8 +43,8 @@ export function Proof({ index, onClose }: { index: Index; onClose: () => void })
       <h2>
         Track Record <span>Wie gut das Modell stimmt</span>
       </h2>
-      {index.benchmark ? (
-        <Benchmark rows={index.benchmark} index={index} />
+      {index.benchmarks.length > 0 ? (
+        <Scores benchmarks={index.benchmarks} trainDays={index.fit.train_days} />
       ) : (
         <p>Die Treffsicherheit ist noch nicht gemessen. Bis dahin sind alle Zahlen zur Sperrung nur eine Modellrechnung.</p>
       )}
@@ -60,8 +73,10 @@ export function Proof({ index, onClose }: { index: Index; onClose: () => void })
   );
 }
 
-function Benchmark({ rows, index }: { rows: BenchmarkRow[]; index: Index }) {
+function Scores({ benchmarks, trainDays }: { benchmarks: Benchmark[]; trainDays: number }) {
   const [slice, setSlice] = useState("all");
+  const [set, setSet] = useState(benchmarks[0]!.id);
+  const { rows, days } = benchmarks.find((b) => b.id === set)!;
   const cell = (model: string, horizon: string) =>
     rows.find((r) => r.slice === slice && r.model === model && r.horizon === horizon);
   const best = (horizon: string) =>
@@ -77,16 +92,25 @@ function Benchmark({ rows, index }: { rows: BenchmarkRow[]; index: Index }) {
   return (
     <>
       <p>
-        Gelernt aus {index.fit.train_days} Tagen bis Juli 2026, geprüft an {index.test_days} Testtagen im September und
-        Oktober, die das Modell nie gesehen hat. Die Tabelle zeigt, um wie viele Minuten jede Vorhersage im Schnitt
-        danebenliegt. Die beste ist markiert.
+        Gelernt aus {trainDays} Tagen bis Juli 2026, geprüft an {days} Testtagen im September und Oktober. Die Tabelle zeigt,
+        um wie viele Minuten jede Vorhersage im Schnitt danebenliegt. Die beste ist markiert.
       </p>
+      {benchmarks.length > 1 && (
+        <div className="switch wrap" role="group" aria-label="Welche Messung">
+          {benchmarks.map((b) => (
+            <button key={b.id} type="button" aria-pressed={set === b.id} onClick={() => setSet(b.id)}>
+              {SETS[b.id].name}
+            </button>
+          ))}
+        </div>
+      )}
+      <p>{SETS[set].note}</p>
       {verdict.length > 0 && (
         <p>
           <b>{verdict.join(" ")}</b>
         </p>
       )}
-      <div className="switch narrow" role="group" aria-label="Welche Züge">
+      <div className="switch wrap" role="group" aria-label="Welche Züge">
         {SLICES.map((s) => (
           <button key={s.id} type="button" aria-pressed={slice === s.id} onClick={() => setSlice(s.id)}>
             {s.name}
@@ -96,7 +120,7 @@ function Benchmark({ rows, index }: { rows: BenchmarkRow[]; index: Index }) {
       <table>
         <thead>
           <tr>
-            <th scope="col">Vorhersage für in</th>
+            <th scope="col">Vorhersage für</th>
             {HORIZONS.map((h) => (
               <th key={h} scope="col">
                 {h} min

@@ -5,7 +5,6 @@ import datetime as dt
 import gzip
 import json
 import sys
-from pathlib import Path
 
 import numpy as np
 import polars as pl
@@ -61,6 +60,25 @@ def day_packs(day: str) -> tuple[bytes, dict]:
     return pack.dumps(arrays), {"types": types, "lines": lines, "runs": runs.height}
 
 
+def benchmarks() -> list[dict]:
+    """The three scores, see README: the fresh days count, the other two show how the error was found."""
+    out = []
+    for key, table, setup, days in (
+        ("fresh", "confirmation.csv", "benchmark_setup.json", "confirm"),
+        ("first", "first_score/benchmark.csv", "first_score/benchmark_setup.json", "test"),
+        ("fixed", "benchmark.csv", "benchmark_setup.json", "test"),
+    ):
+        # Before the second run benchmark.csv still is the first score.
+        meta = json.loads((paths.RESULTS / setup).read_text())["days"]
+        if days not in meta or not (paths.RESULTS / table).exists() or (key == "fixed" and "confirm" not in meta):
+            continue
+        with (paths.RESULTS / table).open() as f:
+            rows = [r for r in csv.DictReader(f) if r["slice"] in ("all", "running_late_5", "long_distance")]
+        keep = ("slice", "horizon", "model", "mae", "pinball", "coverage80")
+        out.append({"id": key, "days": len(meta[days]), "rows": [{k: r[k] for k in keep} for r in rows]})
+    return out
+
+
 def main() -> None:
     chosen = [a.split("=", 1) for a in sys.argv[1:]]
     places = pl.read_parquet(paths.DATA / "places.parquet")
@@ -71,18 +89,12 @@ def main() -> None:
         data, names = day_packs(day)
         print(day, write_gz(f"{day}.bin", data))
         index["days"].append({"day": day, "label": label, "weekday": dt.date.fromisoformat(day).weekday(), **names})
-    benchmark = paths.RESULTS / "benchmark.csv"
-    if benchmark.exists():
-        with Path(benchmark).open() as f:
-            index["benchmark"] = [r for r in csv.DictReader(f) if r["slice"] in ("all", "running_late_5")]
+    index["benchmarks"] = benchmarks()
     cases = paths.RESULTS / "cases.json"
     if cases.exists():
         index["cases"] = json.loads(cases.read_text())
     fit = json.loads((paths.RESULTS / "fit.json").read_text())
     index["fit"] = {k: v for k, v in fit.items() if k != "train_days"} | {"train_days": len(fit["train_days"])}
-    setup = paths.RESULTS / "benchmark_setup.json"
-    if setup.exists():
-        index["test_days"] = len(json.loads(setup.read_text())["days"]["test"])
     print("index", write_gz("index.json", json.dumps(index, ensure_ascii=False).encode()))
 
 

@@ -15,11 +15,16 @@ export interface BenchmarkRow {
   slice: string;
   horizon: string;
   model: string;
-  events: string;
   mae: string;
   pinball: string;
   coverage80: string;
-  width80: string;
+}
+
+/** `fresh`: days nobody had scored before. `first`: score that revealed an error. `fixed`: the same days after it. */
+export interface Benchmark {
+  id: "fresh" | "first" | "fixed";
+  days: number;
+  rows: BenchmarkRow[];
 }
 
 export interface CaseErrors {
@@ -42,8 +47,7 @@ export interface CaseStudies {
 export interface Index {
   places: string[];
   days: DayInfo[];
-  test_days: number;
-  benchmark?: BenchmarkRow[];
+  benchmarks: Benchmark[];
   cases?: CaseStudies;
   fit: { train_days: number; pairs_believed: number; platform_pairs: number; [key: string]: unknown };
 }
