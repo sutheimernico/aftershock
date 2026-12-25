@@ -1,4 +1,9 @@
 {
+ "engine_commit": "8ed21ba",
+ "errors_fixed": {
+  "9b28cf2": "headways were learned from departures only; found before any test score on a closure that never died out",
+  "8ed21ba": "a train between two stops queued behind trains seen after it; found through the first test score"
+ },
  "snapshots": [
   420,
   630,
@@ -7,7 +12,10 @@
   1200
  ],
  "draws": 100,
- "scored_arrivals": 954862,
+ "scored_arrivals": {
+  "test": 954862,
+  "confirm": 481856
+ },
  "days": {
   "tree": [
    "2026-02-04",
@@ -44,6 +52,15 @@
    "2026-10-18",
    "2026-10-21",
    "2026-10-24"
+  ],
+  "confirm": [
+   "2026-10-17",
+   "2026-10-19",
+   "2026-10-20",
+   "2026-10-22",
+   "2026-10-23",
+   "2026-10-25",
+   "2026-10-26"
   ]
  }
 }
