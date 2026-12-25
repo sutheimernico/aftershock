@@ -54,7 +54,7 @@ em { font-style: normal; font-variant-numeric: tabular-nums; }
 
 .head { position: absolute; top: 12px; left: 16px; right: 16px; display: flex; align-items: center; gap: 12px; pointer-events: none; }
 .head > * { pointer-events: auto; }
-.wordmark { font: 600 30px/1 var(--narrow); letter-spacing: 0.02em; color: var(--track); width: 332px; }
+.wordmark { font: 600 30px/1 var(--narrow); letter-spacing: 0.02em; color: var(--track); width: 332px; text-shadow: 0 0 6px var(--panel), 0 0 6px var(--panel), 0 0 10px var(--panel); }
 .day select { height: 38px; padding: 0 10px; border: 1px solid var(--deep); border-radius: 3px; background: var(--plate); font-weight: 500; }
 .head > .key { margin-left: auto; }
 

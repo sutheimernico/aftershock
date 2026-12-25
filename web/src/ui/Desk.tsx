@@ -158,8 +158,8 @@ function Consequences({ world, result, closure, bands, train, onTrain }: Props &
         </div>
         <div>
           <dt>
-            Minuten zusätzlich
-            <Info label="Minuten zusätzlich">
+            Extra-Minuten
+            <Info label="Extra-Minuten">
               Zusätzliche Verspätung, an jedem Halt jedes Zuges gemessen und zusammengezählt. Ein Zug, der an zehn
               Bahnhöfen 5 Minuten später ankommt, zählt 50.
             </Info>

@@ -34,11 +34,19 @@ const FONT = '"Barlow Condensed", sans-serif';
 export function Diagram(props: Props) {
   const { corridor, world, view, clock, closure, result, train, onCorridor, onTrain, onClose } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
-  const centre = closure ? closure.from + 45 : clock.minute + 30;
-  const [span, setSpan] = useState<[number, number]>([centre - 75, centre + 135]);
   const [lost, setLost] = useState(false);
   const miles = useMemo(() => mileage(world, corridor), [world, corridor]);
   const paths = useMemo(() => pathsAlong(view, world.runs, corridor, miles), [view, world, corridor, miles]);
+  const [span, setSpan] = useState<[number, number]>(() => {
+    const own = paths.find((p) => p.run === train);
+    if (own) {
+      // The asked train from end to end, at most six hours of it.
+      const start = view.traffic.baseTime(own.nodes[0]!) - 20;
+      return [start, Math.min(start + 360, view.traffic.time(own.nodes.at(-1)!) + 20)];
+    }
+    const from = closure ? closure.from - 30 : clock.minute - 45;
+    return [from, from + 210];
+  });
 
   useEffect(() => {
     const el = canvas.current!;

@@ -30,7 +30,11 @@ export function Proof({ index, onClose }: { index: Index; onClose: () => void })
       <h2>
         Track Record <span>Wie gut das Modell stimmt</span>
       </h2>
-      {index.benchmark && <Benchmark rows={index.benchmark} index={index} />}
+      {index.benchmark ? (
+        <Benchmark rows={index.benchmark} index={index} />
+      ) : (
+        <p>Die Treffsicherheit ist noch nicht gemessen. Bis dahin sind alle Zahlen zur Sperrung nur eine Modellrechnung.</p>
+      )}
       {index.cases && <Cases studies={index.cases} />}
       <h3>Was es nicht kann</h3>
       <ul className="limits">
@@ -40,6 +44,7 @@ export function Proof({ index, onClose }: { index: Index; onClose: () => void })
           Welches Fahrzeug welchen Zug fährt, steht fast nie in den Daten. {index.fit.pairs_believed.toLocaleString("de-DE")}{" "}
           Übergaben sind aus Gleis, Uhrzeit und gemeinsamen Verspätungen geschlossen.
         </li>
+        <li>Anschlüsse rechnet es nicht mit: Kein Zug wartet im Modell auf Umsteiger.</li>
         <li>Güterzüge fehlen, ebenso Züge ohne Livedaten.</li>
       </ul>
       <h3>Woher die Daten kommen</h3>

@@ -1,9 +1,9 @@
-# domino: Project (Source of Truth)
+# Aftershock: Project (Source of Truth)
 
 Shows and predicts how train delays spread through the German rail network, on real delay data, with honest uncertainty.
 Independent hobby project, not affiliated with Deutsche Bahn.
 
-Spec: `docs/superpowers/specs/2026-12-25-domino-design.md` · Plan: `docs/superpowers/plans/2026-12-25-domino-plan.md`
+Spec: `docs/superpowers/specs/2026-12-25-aftershock-design.md` · Plan: `docs/superpowers/plans/2026-12-25-aftershock-plan.md`
 
 ## Acceptance criteria
 - Real days replay in the browser, all trains of the day; a what-if answers interactively and nationwide.
@@ -11,13 +11,24 @@ Spec: `docs/superpowers/specs/2026-12-25-domino-design.md` · Plan: `docs/superp
 - Observed and inferred links are distinguishable in data and UI. Gate green, demo starts with one command.
 
 ## Status
-2026-12-25 01:10, paused on request, resume after 03:00. Product name: **Aftershock** (folder, packages and branch keep `domino` for now).
-Feature names: Red Signal (closure what-if), Backtrack (origin trace), Stringline (space-time diagram), Track Record (model quality).
-- Done: ingest, network, links, engine (what-if, forecast, report, trace, WASM), first web app (map, Red Signal, timeline).
-- `data/` and `results/` are untracked on purpose: provisional geometry (straight lines) and 8 fit days. Regenerate, then commit.
-- Next: (1) `heavy.sh` runs: `scripts/build_network.py`, `platforms.py`, `fit.py`, `build_engine.sh`, `benchmark.py simulate` and `score`, `export_web.py`.
-  (2) Bug: after clicking a train in the list the page stops producing frames (seen with SwiftShader, one 1.5 s frame, then none; screenshots time out). Find the cause before anything else in the UI. TrainCard, PickCard, Stringline and Track Record are written but never seen in a browser.
-  (3) case studies, connections, `scripts/gate.sh`, e2e, reviews, README.
+2026-12-25 11:40, stopped. The night run lost 06:06 to 11:33 because the machine slept. Everything below is on `feat/v1`.
+- Works: ingest, network on real tracks, fit on 60 training days, turnaround check, engine (native, WASM), web app with
+  Red Signal, Backtrack and Stringline on one real day (2026-09-10).
+- **Not evaluated: no forecast score, no case studies, no engine timing on the final model.** Track Record says so in the UI.
+- Never run: end-to-end tests, full `scripts/gate.sh`. No independent design review. Last UI edits (labels, date picker,
+  timeline label, Stringline time window) were not looked at in a browser.
+- Simulated with the final fit (commit "fix(headways)", net.bin of 05:52): tree days 2026-02-04, 02-22, 03-10. All other
+  files in `.cache/forecasts/` are older and are redone automatically. Missing: 7 tree, 6 August and 14 test days.
+
+Next, in this order:
+1. `scripts/benchmark.py simulate full` until it stops exiting with 3 (27 days, about 1 minute each), then `score`. Test days
+   are fixed by `STEP`; if some are missing, score the complete ones in calendar order and state n. No model change after the
+   first test score.
+2. `scripts/cases.py`, then `export_web.py` with several test days; check the Track Record table in the browser.
+3. Regression test: a 30 minute closure dies out in a plausible time (headway bug, see Decisions).
+4. `npm run e2e`, then the full gate. Independent design review with screenshots at 1440, 820, 390.
+5. Ablations (`simulate no_turnarounds`, `run_only`), `scripts/bench_engine.sh`, frame rate on the integrated GPU.
+6. Open review points: re-ingest keeps old rows; cancellations count as known at the planned time; extra stops.
 
 ## Team
 | Role | Does | Model |
@@ -32,6 +43,16 @@ Feature names: Red Signal (closure what-if), Backtrack (origin trace), Stringlin
   data page returned no content). No GTFS: planned times are in the delay data itself.
 - 2026-12-25 Buses excluded. S-Bahn included: it shares stations and partly tracks.
 - 2026-12-25 Split by month, fixed before any model ran.
+- 2026-12-25 Product name Aftershock; folder, packages and the `domino` binary keep the old name for now.
+- 2026-12-25 Routing in bulk with scipy (one shortest-path tree per station); a test proves equal paths to the single search.
+- 2026-12-25 Headways come from all trains that enter a section, not only from departures. With departures alone, sections
+  with several tracks looked like one track, and a 30 minute closure grew all day (44 to 440 trains instead of about 32).
+  Where the data show trains side by side the headway is 0: queues are understated rather than invented.
+- 2026-12-25 A turnaround only counts as proven or refuted on days when the first run came in at or after the second one's
+  departure time. Before, punctual departures counted as proof (found by the code review).
+- 2026-12-25 A canvas over the map is drawn by the CPU when WebGL is emulated: with SwiftShader an accelerated 2D canvas on
+  top of WebGL stopped the page from producing frames. Not seen on a real GPU.
+- 2026-12-25 Connections between passengers' trains are not modelled; `scripts/connections.py` is a study that has not run on the final fit.
 
 ## Needs Nico
-- Decision on publishing (nothing is pushed). Look at it on a real GPU.
+- Decision on publishing (nothing is pushed). A look at the app on his own screen.

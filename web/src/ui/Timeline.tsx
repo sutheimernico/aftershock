@@ -34,6 +34,10 @@ export function Timeline({ clock, wave, bands, closure }: Props) {
   const share = (minute - DAY_START) / (DAY_END - DAY_START);
   const bin = Math.floor(minute / BIN_MINUTES);
   const level = wave ? (wave.curve[bin] ?? 0) : 0;
+  // The label goes to the side where it covers less of the curve, if it fits there.
+  const room = (canvas.current?.clientWidth ?? 0) * share;
+  const peak = (from: number, to: number) => (wave ? wave.curve.slice(Math.max(0, from), to).reduce((a, b) => Math.max(a, b), 0) : 0);
+  const isLeft = share > 0.8 || (room > 200 && peak(bin - 48, bin) < peak(bin + 1, bin + 49));
   return (
     <section className="timeline" aria-label="Uhrzeit">
       <button type="button" className="key play" aria-label={playing ? "Anhalten" : "Abspielen"} onClick={() => clock.play(!playing)}>
@@ -54,7 +58,7 @@ export function Timeline({ clock, wave, bands, closure }: Props) {
       <div className="track">
         <canvas ref={canvas} aria-hidden="true" />
         <div className="needle" style={{ left: `calc(${PAD}px + (100% - ${2 * PAD}px) * ${share})` }}>
-          {level >= 1 && <span className={share > 0.8 ? "left" : ""}>{amount(level)} min zusätzlich unterwegs</span>}
+          {level >= 1 && <span className={isLeft ? "left" : ""}>{amount(level)} min zusätzlich unterwegs</span>}
         </div>
         <input
           type="range"

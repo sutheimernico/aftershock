@@ -40,8 +40,8 @@ export class Labels {
     if (marks.selectedPlace !== null) forced.add(marks.selectedPlace);
     for (const x of marks.closures) this.closure(camera, x, marks.minute, taken);
     for (const tag of marks.tags) this.tag(camera, tag, taken);
+    if (marks.route) for (const p of [marks.route[0]!, marks.route.at(-1)!]) forced.add(p);
     for (const p of forced) this.name(camera, p, taken, true);
-    if (marks.route) for (const p of [marks.route[0]!, marks.route.at(-1)!]) this.name(camera, p, taken, true);
     // Fewer names when zoomed out.
     const budget = Math.min(this.atlas.names.length, Math.round(34 * (camera.scale / 0.0009) ** 2.1));
     let drawn = 0;
@@ -60,14 +60,12 @@ export class Labels {
     const key = `${strong}${text}`;
     let width = this.widths.get(key);
     if (width === undefined) this.widths.set(key, (width = c.measureText(text).width));
-    for (const [dx, dy] of [
-      [8, 4],
-      [-8 - width, 4],
-      [-width / 2, -9],
-      [-width / 2, 18],
-    ] as const) {
+    const spots = strong ? this.around(width, 16, 20) : this.around(width, 8, 9);
+    for (const [i, [dx, dy]] of spots.entries()) {
       const box: [number, number, number, number] = [x + dx - 3, y + dy - 12, x + dx + width + 3, y + dy + 4];
-      if (!strong && taken.some((t) => t[0] < box[2] && t[2] > box[0] && t[1] < box[3] && t[3] > box[1])) continue;
+      const free = !taken.some((t) => t[0] < box[2] && t[2] > box[0] && t[1] < box[3] && t[3] > box[1]);
+      // A strong name is always drawn, if need be over something else in the last spot.
+      if (!free && !(strong && i === spots.length - 1)) continue;
       taken.push(box);
       if (strong) {
         c.fillStyle = TRACK;
@@ -84,6 +82,16 @@ export class Labels {
       return true;
     }
     return false;
+  }
+
+  /** Right, left, above and below a dot; `side` and `above` are the distances from it. */
+  private around(width: number, side: number, above: number): [number, number][] {
+    return [
+      [side, 4],
+      [-side - width, 4],
+      [-width / 2, -above],
+      [-width / 2, above + 9],
+    ];
   }
 
   private closure(camera: Camera, x: Closure, minute: number, taken: [number, number, number, number][]): void {

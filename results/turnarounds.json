@@ -1,0 +1,44 @@
+{
+ "days": 12,
+ "runs_per_day": 35322,
+ "platform_candidates_per_day": 23186,
+ "believed_per_day": 19591,
+ "published_links": 11593,
+ "published_with_candidate": 10703,
+ "same_run_named": 10392,
+ "agreement": 0.9709,
+ "believed_pairs": {
+  "long_distance": {
+   "late_arrivals": 57,
+   "waited": 0.702,
+   "by_chance": 0.212
+  },
+  "regional": {
+   "late_arrivals": 9117,
+   "waited": 0.945,
+   "by_chance": 0.171
+  },
+  "s_bahn": {
+   "late_arrivals": 4700,
+   "waited": 0.908,
+   "by_chance": 0.163
+  }
+ },
+ "rejected_pairs": {
+  "long_distance": {
+   "late_arrivals": 28,
+   "waited": 0.393,
+   "by_chance": 0.155
+  },
+  "regional": {
+   "late_arrivals": 631,
+   "waited": 0.271,
+   "by_chance": 0.147
+  },
+  "s_bahn": {
+   "late_arrivals": 1214,
+   "waited": 0.478,
+   "by_chance": 0.283
+  }
+ }
+}

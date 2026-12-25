@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Clock } from "../clock";
 import { Ensemble, type Bands } from "../engine/ensemble";
 import type { Closure, RunHit, Wave } from "../engine/session";
-import { longDate } from "../format";
+import { shortDate } from "../format";
 import { MapView, type Pick } from "../map/mapview";
 import { loadBase, loadDay, type DayWorld, type Loaded } from "../world";
 import { Desk } from "./Desk";
@@ -273,7 +273,7 @@ function Panel({ base, opened, loadingDay, onDay, onFailure }: PanelProps) {
           <select value={loadingDay ? undefined : world.info.day} onChange={(e) => onDay(e.target.value)} disabled={loadingDay}>
             {base.index.days.map((d) => (
               <option key={d.day} value={d.day}>
-                {longDate(d.day)} · {d.label}
+                {shortDate(d.day)} · {d.label}
               </option>
             ))}
           </select>
