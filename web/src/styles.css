@@ -201,3 +201,24 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 26px; border: 1px s
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+.proof h3 { font: 600 20px/1.2 var(--narrow); margin: 26px 0 8px; }
+.proof p { max-width: 70ch; margin: 10px 0; }
+.proof table { width: 100%; border-collapse: collapse; margin: 14px 0; font-variant-numeric: tabular-nums; }
+.proof th { text-align: left; font-weight: 500; padding: 9px 8px 9px 0; }
+.proof thead th { color: var(--ink-soft); font-size: 14px; }
+.proof tbody tr { border-top: 1px solid var(--plate-line); }
+.proof td { position: relative; padding: 9px 8px; width: 15%; }
+.proof td i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--plate-line); }
+.proof .best { font-weight: 600; }
+.proof .best i { background: var(--ink); height: 5px; }
+.proof small { color: var(--ink-soft); font-size: 14px; }
+.switch.narrow { max-width: 380px; margin: 14px 0; }
+.limits { display: grid; gap: 6px; list-style: disc; padding-left: 20px; max-width: 70ch; }
+.sources { font-size: 14px; }
+.proof a { color: inherit; }
+@media (max-width: 759px) {
+  .proof { padding: 18px 16px 24px; }
+  .proof tbody th { hyphens: auto; font-size: 14px; }
+  .proof td { padding-inline: 5px; }
+}

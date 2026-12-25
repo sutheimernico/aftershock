@@ -22,10 +22,29 @@ export interface BenchmarkRow {
   width80: string;
 }
 
+export interface CaseErrors {
+  arrivals: number;
+  trains?: number;
+  mean_delay?: number;
+  mean_predicted?: number;
+  mae_told?: number;
+  mae_blind?: number;
+  mae_stays?: number;
+}
+
+export interface CaseStudies {
+  standstills_found: number;
+  direct: { cases: number; arrivals: number; mae_told: number; mae_blind: number; mae_stays: number };
+  spread: { cases: number; arrivals: number; mae_told: number; mae_blind: number; mae_stays: number };
+  cases: { day: string; name: string; from: number; until: number; direct: CaseErrors; spread: CaseErrors }[];
+}
+
 export interface Index {
   places: string[];
   days: DayInfo[];
+  test_days: number;
   benchmark?: BenchmarkRow[];
+  cases?: CaseStudies;
   fit: { train_days: number; pairs_believed: number; platform_pairs: number; [key: string]: unknown };
 }
 

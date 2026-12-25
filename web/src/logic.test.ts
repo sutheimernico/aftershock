@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import { toChain } from "./chain";
+import { combine, quantile } from "./engine/ensemble";
+import { parsePack } from "./engine/pack";
+import { amount, amountRange, clock, clockRange, duration, rounded } from "./format";
+import { searchPlaces } from "./ui/PlaceSearch";
+
+describe("format", () => {
+  it("wraps after midnight and floors the minute", () => {
+    expect(clock(1445.9)).toBe("00:05");
+    expect(clock(59)).toBe("00:59");
+  });
+  it("keeps two significant digits, no more than the model knows", () => {
+    expect(rounded(17.4)).toBe(17);
+    expect(rounded(3347)).toBe(3300);
+    expect(amount(12_860)).toBe("13.000");
+  });
+  it("words ranges", () => {
+    expect(amountRange({ low: 29, mid: 31, high: 35 })).toBe("29 bis 35");
+    expect(amountRange({ low: 5, mid: 5, high: 5.2 })).toBe("etwa 5");
+    expect(clockRange({ low: 681, mid: 690, high: 682 })).toBe("gegen 11:20");
+    expect(duration(90)).toBe("1 h 30 min");
+  });
+});
+
+describe("station search", () => {
+  const names = ["Hannover Hbf", "Göttingen", "Hannover-Nordstadt", "Bad Göttingen"];
+  it("accepts umlauts written out and prefers the start of the name", () => {
+    expect(searchPlaces(names, "goett")).toEqual([1, 3]);
+    expect(searchPlaces(names, "HANN")).toEqual([0, 2]);
+    expect(searchPlaces(names, "  ")).toEqual([]);
+  });
+});
+
+describe("chain", () => {
+  const step = (node: number, cause: "run" | "turnaround" | "headway" | "closure", delay: number, added: number) => ({
+    node, cause, delay, added,
+  });
+  it("groups events by train and keeps the event where the delay came in", () => {
+    const chain = toChain(
+      [step(9, "run", 12, 0), step(8, "turnaround", 12, -2), step(4, "run", 14, 9), step(3, "headway", 5, 5), step(1, "closure", 6, 6)],
+      (n) => (n > 5 ? 2 : n > 2 ? 1 : 0),
+    );
+    expect(chain.map((e) => [e.run, e.node, e.cause])).toEqual([[2, 8, "turnaround"], [1, 3, "headway"], [0, 1, "closure"]]);
+    expect(chain[1]!.jump).toEqual({ node: 4, minutes: 9 });
+  });
+});
+
+describe("ensemble", () => {
+  it("interpolates quantiles", () => {
+    expect(quantile([0, 10], 0.25)).toBe(2.5);
+    expect(quantile([], 0.5)).toBe(0);
+  });
+  it("counts draws that spare a train as zero delay", () => {
+    const draw = (peaks: number[]) => ({
+      job: 1, hit: peaks.length / 2, minutes: 10, calm: 600, curve: new Float32Array([1, 2]), peaks: Int32Array.from(peaks),
+    });
+    const bands = combine([draw([7, 60]), draw([7, 40]), draw([]), draw([])]);
+    expect(bands.risk.get(7)).toBe(0.5);
+    expect(bands.peak.get(7)!.low).toBe(0);
+    expect(bands.peak.get(7)!.mid).toBe(2);
+  });
+});
+
+describe("pack", () => {
+  it("rejects foreign and cut-off files", () => {
+    expect(() => parsePack(new Uint8Array(20))).toThrow("Keine");
+    const cut = new Uint8Array(40);
+    const view = new DataView(cut.buffer);
+    view.setUint32(0, 0x314d4f44, true);
+    view.setUint32(4, 1, true);
+    view.setUint32(24, 2, true);
+    view.setUint32(28, 100, true);
+    expect(() => parsePack(cut)).toThrow("unvollständig");
+  });
+});

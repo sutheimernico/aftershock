@@ -1,18 +1,157 @@
-import { useEffect, useRef } from "react";
-import type { Index } from "../world";
+import { useEffect, useRef, useState } from "react";
+import { clock } from "../format";
+import type { BenchmarkRow, CaseStudies, Index } from "../world";
+
+const MODELS = [
+  { id: "hybrid", name: "Netz + Lernverfahren" },
+  { id: "network_full", name: "Netzmodell" },
+  { id: "trees", name: "Lernverfahren ohne Netz" },
+  { id: "persistence", name: "Verspätung bleibt, wie sie ist" },
+  { id: "historical_median", name: "Üblicher Wert dieses Zuges" },
+];
+const HORIZONS = ["15", "30", "60", "120"];
+const SLICES = [
+  { id: "all", name: "Alle Züge" },
+  { id: "running_late_5", name: "Schon 5 min zu spät" },
+];
+
+const one = (value: number, digits = 1) => value.toFixed(digits).replace(".", ",");
 
 export function Proof({ index, onClose }: { index: Index; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => dialog.current!.showModal(), []);
   return (
     <dialog ref={dialog} className="proof" onClose={onClose} aria-label="Wie gut stimmt das?">
+      <button type="button" className="close" aria-label="Schließen" onClick={() => dialog.current!.close()}>
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <path d="m4 4 12 12M16 4 4 16" />
+        </svg>
+      </button>
       <h2>
         Track Record <span>Wie gut das Modell stimmt</span>
       </h2>
-      <p>{index.fit.train_days} Trainingstage</p>
-      <button type="button" className="key" onClick={() => dialog.current!.close()}>
-        Schließen
-      </button>
+      {index.benchmark && <Benchmark rows={index.benchmark} index={index} />}
+      {index.cases && <Cases studies={index.cases} />}
+      <h3>Was es nicht kann</h3>
+      <ul className="limits">
+        <li>Bei einer Sperrung leitet das Modell niemanden um und streicht keinen Zug. Die echte Leitstelle tut beides.</li>
+        <li>Es rechnet aus, was zu Fahrplan und Erfahrung passt. Ein Beweis, dass die Sperrung schuld wäre, ist das nicht.</li>
+        <li>
+          Welches Fahrzeug welchen Zug fährt, steht fast nie in den Daten. {index.fit.pairs_believed.toLocaleString("de-DE")}{" "}
+          Übergaben sind aus Gleis, Uhrzeit und gemeinsamen Verspätungen geschlossen.
+        </li>
+        <li>Güterzüge fehlen, ebenso Züge ohne Livedaten.</li>
+      </ul>
+      <h3>Woher die Daten kommen</h3>
+      <p className="sources">
+        Fahrplan und Verspätungen: Deutsche Bahn, gesammelt von{" "}
+        <a href="https://huggingface.co/datasets/piebro/deutsche-bahn-data">piebro/deutsche-bahn-data</a> (CC BY 4.0),
+        bereinigt und mit eigenen Berechnungen ergänzt. Strecken: ©{" "}
+        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a> (ODbL). Bahnhöfe:{" "}
+        <a href="https://github.com/trainline-eu/stations">trainline-eu/stations</a> (ODbL). Aftershock ist ein privates
+        Projekt und hat mit der Deutschen Bahn nichts zu tun.
+      </p>
     </dialog>
+  );
+}
+
+function Benchmark({ rows, index }: { rows: BenchmarkRow[]; index: Index }) {
+  const [slice, setSlice] = useState("all");
+  const cell = (model: string, horizon: string) =>
+    rows.find((r) => r.slice === slice && r.model === model && r.horizon === horizon);
+  const best = (horizon: string) =>
+    Math.min(...MODELS.map((m) => Number(cell(m.id, horizon)?.mae ?? Infinity)).map((v) => Math.round(v * 100)));
+  const coverage = HORIZONS.map((h) => Number(cell("network_full", h)?.coverage80 ?? 0) * 100);
+  const top = Math.max(...rows.filter((r) => r.slice === slice && HORIZONS.includes(r.horizon)).map((r) => Number(r.mae)));
+  return (
+    <>
+      <p>
+        Gelernt aus {index.fit.train_days} Tagen bis Juli 2026, geprüft an {index.test_days} Testtagen im September und
+        Oktober, die das Modell nie gesehen hat. Die Tabelle zeigt, um wie viele Minuten jede Vorhersage im Schnitt
+        danebenliegt. Die beste ist markiert.
+      </p>
+      <div className="switch narrow" role="group" aria-label="Welche Züge">
+        {SLICES.map((s) => (
+          <button key={s.id} type="button" aria-pressed={slice === s.id} onClick={() => setSlice(s.id)}>
+            {s.name}
+          </button>
+        ))}
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Vorhersage für in</th>
+            {HORIZONS.map((h) => (
+              <th key={h} scope="col">
+                {h} min
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {MODELS.map((m) => (
+            <tr key={m.id}>
+              <th scope="row">{m.name}</th>
+              {HORIZONS.map((h) => {
+                const value = Number(cell(m.id, h)?.mae ?? NaN);
+                const wins = Math.round(value * 100) === best(h);
+                return (
+                  <td key={h} className={wins ? "best" : ""}>
+                    <i style={{ width: `${(value / top) * 100}%` }} aria-hidden="true" />
+                    {one(value, 2)}
+                    {wins && <span className="visually-hidden"> (beste)</span>}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p>
+        Das Netzmodell nennt auch eine Spanne, in der 80 % der Züge liegen sollen. Gemessen sind es{" "}
+        {Math.round(Math.min(...coverage))} bis {Math.round(Math.max(...coverage))} %.
+      </p>
+    </>
+  );
+}
+
+function Cases({ studies }: { studies: CaseStudies }) {
+  const { direct, spread } = studies;
+  return (
+    <>
+      <h3>Echte Sperrungen nachgerechnet</h3>
+      <p>
+        An {direct.cases} Testtagen stand ein großer Bahnhof wirklich still. Das Modell bekam nur Ort und Dauer. Bei Zügen,
+        die dort durch mussten, lag es im Schnitt {one(direct.mae_told)} Minuten daneben. Wer annimmt, dass die Verspätung
+        einfach bleibt, liegt {one(direct.mae_stays)} Minuten daneben.{" "}
+        {spread.arrivals > 0 &&
+          `Bei den Zügen, auf die es die Verspätung überspringen sah, waren es ${one(spread.mae_told)} gegen ${one(spread.mae_stays)} Minuten.`}
+      </p>
+      <table className="cases">
+        <thead>
+          <tr>
+            <th scope="col">Stillstand</th>
+            <th scope="col">Echt</th>
+            <th scope="col">Modell</th>
+          </tr>
+        </thead>
+        <tbody>
+          {studies.cases.map((c) => (
+            <tr key={c.day}>
+              <th scope="row">
+                {c.name}{" "}
+                <small>
+                  {new Date(`${c.day}T12:00`).toLocaleDateString("de-DE", { day: "numeric", month: "short" })},{" "}
+                  {clock(c.from)} bis {clock(c.until)}
+                </small>
+              </th>
+              <td>{c.direct.mean_delay === undefined ? "–" : `+${one(c.direct.mean_delay)}`}</td>
+              <td>{c.direct.mean_predicted === undefined ? "–" : `+${one(c.direct.mean_predicted)}`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="small">Mittlere Verspätung in Minuten bei den Zügen, die durch den Bahnhof mussten.</p>
+    </>
   );
 }
