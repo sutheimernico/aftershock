@@ -205,14 +205,24 @@ impl<'a> Forecaster<'a> {
             if use_.headways && self.day.section[n] != NO_SECTION {
                 let section = self.day.section[n] as usize;
                 let ahead = last[section];
-                if ahead != NO_NODE && self.day.planned[ahead as usize] != self.day.planned[n] {
-                    at = at.max(self.time[ahead as usize] + self.net.headway[section] as i32);
+                let headway = self.net.headway[section] as i32;
+                // Passing a place is never reported, so a train between two stops may have used this section long
+                // before the latest train seen here. It does not queue behind that one.
+                let was_first = ahead != NO_NODE && self.known[ahead as usize] && self.time[ahead as usize] > at;
+                if !was_first
+                    && headway > 0
+                    && ahead != NO_NODE
+                    && self.day.planned[ahead as usize] != self.day.planned[n]
+                {
+                    at = at.max(self.time[ahead as usize] + headway);
                     if let Some(until) = reopens(&self.closures, self.day, n, at) {
                         self.queue.push(node, until);
                         continue;
                     }
                 }
-                last[section] = node;
+                if !was_first {
+                    last[section] = node;
+                }
             }
             self.time[n] = at;
             let next = self.next[n];

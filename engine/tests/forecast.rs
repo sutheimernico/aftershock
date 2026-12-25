@@ -107,3 +107,17 @@ fn a_closure_the_forecast_is_told_about_holds_trains_until_it_ends() {
     assert_eq!(late(3), 300 - 20 - 40, "slack of two stops and two legs is used up");
     assert_eq!(late(5), 0, "the second train comes after the closure");
 }
+
+/// Regression: an express between two far stops was put behind every train seen on its way since, as if it had stood still.
+#[test]
+fn an_express_does_not_queue_behind_trains_that_used_the_line_after_it() {
+    let net = Net::parse(&line_net(6, 25)).unwrap();
+    // Due at the far end at 505. The stopping train follows it on the same sections.
+    let mut fast = express(6, 460);
+    (fast[0].dd, fast[1].da) = (0, 0);
+    let runs = [fast, local(6, 466, |_| (0, 0))];
+    let day = Day::parse(&day_pack(&runs, &[]), &net).unwrap();
+    let f = Forecaster::new(&day, &net).run(NOW, 600, 21, ALL, 3);
+    let i = f.nodes.iter().position(|&n| n == day.stop_arr[1]).unwrap();
+    assert!(f.quantile(i, 0.5) <= 10, "{} tenths late, but it is on time", f.quantile(i, 0.5));
+}
