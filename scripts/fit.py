@@ -19,7 +19,7 @@ from domino import assemble, links, noise, pack, paths, runs, tables
 PACKS = paths.CACHE / "packs"
 ENGINE = paths.ROOT / "engine/target/release/domino"
 PLATFORMS = paths.CACHE / "platforms"
-TRAIN_DAYS, NOISE_DAYS, TREE_DAYS, CALIBRATION_DAYS = 100, 32, 28, 16
+TRAIN_DAYS, NOISE_DAYS, TREE_DAYS, CALIBRATION_DAYS = 60, 24, 20, 12
 HISTORY = paths.MODEL / "history"  # arrivals of all training days, for the median baseline
 BEGAN = time.time()
 

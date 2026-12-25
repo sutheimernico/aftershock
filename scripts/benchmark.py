@@ -33,8 +33,9 @@ def log(*text: object) -> None:
 def simulate() -> None:
     """Skips days that were simulated after the last fit, so a stopped run can go on."""
     fitted_at = (PACKS / "net.bin").stat().st_mtime
-    for split in ("tree", "val", "test"):
-        for variant, features in VARIANTS.items():
+    # The full model first: without the ablations there is still a benchmark.
+    for variant, features in VARIANTS.items():
+        for split in ("tree", "val", "test"):
             if variant != "full" and split == "tree":
                 continue
             target = OUT / variant / split

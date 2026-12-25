@@ -100,7 +100,7 @@ export function Diagram(props: Props) {
         {lost
           ? "Zwischen diesen Bahnhöfen fährt an diesem Tag nichts durch."
           : closure
-            ? `Jede Linie ist ein Zug. Dünn: so fuhr er wirklich. Gelb und rot: so führe er mit der Sperrung, ${hitCount} Züge hier.`
+            ? `Jede Linie ist ein Zug. Dünn: so fuhr er wirklich. Gelb und rot: so führe er mit der Sperrung. Hier ${hitCount === 1 ? "trifft es einen Zug" : `trifft es ${hitCount} Züge`}.`
             : "Jede Linie ist ein Zug. Gelb und rot: zu spät."}
       </p>
       <canvas
@@ -236,18 +236,24 @@ function draw(el: HTMLCanvasElement, scene: Scene): void {
   c.globalAlpha = 0.45;
   for (const p of visible) trace(p, (n) => traffic.baseTime(n));
   c.globalAlpha = 1;
-  for (const p of visible) {
+  const lateness = (p: Path) => {
     const last = p.nodes.at(-1)!;
-    const value = closure
+    return closure
       ? Math.max(...Array.from(p.nodes, (n) => traffic.extra(n)))
       : traffic.baseTime(last) - traffic.plannedTime(last);
+  };
+  for (const p of visible) {
+    const value = lateness(p);
     if (value < 3) continue;
     c.strokeStyle = lamp(value);
-    c.lineWidth = p.run === train ? 4 : 1.75;
+    c.lineWidth = 1.75;
     trace(p, (n) => traffic.time(n));
   }
   for (const p of visible.filter((v) => v.run === train)) {
-    c.strokeStyle = TRACK;
+    c.strokeStyle = INK;
+    c.lineWidth = 7;
+    trace(p, (n) => traffic.time(n));
+    c.strokeStyle = lamp(lateness(p));
     c.lineWidth = 4;
     trace(p, (n) => traffic.time(n));
     const [n, v] = [p.nodes[0]!, p.at[0]!];
