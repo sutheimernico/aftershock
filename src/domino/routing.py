@@ -3,6 +3,8 @@
 import heapq
 
 import numpy as np
+from scipy.sparse import csr_matrix
+from scipy.sparse.csgraph import dijkstra
 from scipy.spatial import cKDTree
 
 from domino.osm import RailGraph
@@ -90,6 +92,51 @@ class Router:
             out.append((edge, 1 if graph.edges[edge][0] == previous else -1))
             end = previous
         return out[::-1]
+
+    def prepare_bulk(self) -> None:
+        """Graph as one sparse matrix, plus a source vertex per station that leads to the tracks near it."""
+        self.link: dict[tuple[int, int], tuple[float, int]] = {}
+        for u, neighbours in enumerate(self.graph.adjacent):
+            for v, cost, edge in neighbours:
+                # A sparse matrix would add up parallel tracks; keep the cheaper one.
+                if u != v and cost < self.link.get((u, v), (float("inf"), 0))[0]:
+                    self.link[u, v] = (cost, edge)
+        n = len(self.graph.xy)
+        rows = [u for u, _ in self.link] + [n + s for s, near in enumerate(self.access) for _ in near]
+        cols = [v for _, v in self.link] + [v for near in self.access for v in near]
+        # A zero would mean "no edge" to scipy.
+        costs = [max(c, 1e-6) for c, _ in self.link.values()] + [
+            max(c, 1e-6) for near in self.access for c in near.values()
+        ]
+        size = n + len(self.access)
+        self.matrix = csr_matrix((costs, (rows, cols)), shape=(size, size))
+
+    def paths_from(self, a: int, targets: list[int]) -> dict[int, list[tuple[int, int]] | None]:
+        """Same answers as `path` for many targets, with one search in compiled code."""
+        limits = {
+            b: float(np.linalg.norm(self.stations[a] - self.stations[b])) * MAX_DETOUR
+            + 4 * ACCESS_RADIUS * ACCESS_WEIGHT
+            for b in targets
+        }
+        if not self.access[a]:
+            return dict.fromkeys(targets)
+        n = len(self.graph.xy)
+        cost, before = dijkstra(self.matrix, indices=n + a, limit=max(limits.values()), return_predecessors=True)
+        out: dict[int, list[tuple[int, int]] | None] = {}
+        for b in targets:
+            ends = [(cost[v] + c, v) for v, c in self.access[b].items()]
+            total, v = min(ends, default=(float("inf"), -1))
+            if total > limits[b]:
+                out[b] = None
+                continue
+            path = []
+            while before[v] < n:
+                u = int(before[v])
+                edge = self.link[u, v][1]
+                path.append((edge, 1 if self.graph.edges[edge][0] == u else -1))
+                v = u
+            out[b] = path[::-1]
+        return out
 
     def polyline(self, path: list[tuple[int, int]]) -> np.ndarray:
         parts = [self.graph.edges[e][4][::d] for e, d in path]

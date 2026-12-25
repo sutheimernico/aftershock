@@ -1,6 +1,7 @@
 """Stops + OSM tracks -> data/places.parquet, .cache/model/legs.parquet, data/sections.parquet."""
 
 import argparse
+import pickle
 import time
 from pathlib import Path
 
@@ -69,6 +70,7 @@ def coordinates(stops: pl.DataFrame) -> pl.DataFrame:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pbf", type=Path, default=paths.GEO / "germany-latest.osm.pbf")
+    parser.add_argument("--fresh", action="store_true", help="read the tracks again instead of the saved graph")
     args = parser.parse_args()
     began = time.time()
 
@@ -95,12 +97,17 @@ def main() -> None:
     )
     log(places.height, "places")
 
-    ways = osm.read_ways(args.pbf)
-    log(len(ways), "rail ways")
-    graph = osm.RailGraph(ways)
-    log(len(graph.xy), "junctions,", len(graph.edges), "edges")
     lonlat = places.select("lon", "lat").to_numpy()
-    router = Router(graph, osm.project(lonlat[:, 0], lonlat[:, 1]))
+    saved = paths.GEO / f"router-{args.pbf.stem}.pkl"
+    router = pickle.loads(saved.read_bytes()) if saved.exists() and not args.fresh else None
+    if router is None or not np.array_equal(router.stations, osm.project(lonlat[:, 0], lonlat[:, 1])):
+        ways = osm.read_ways(args.pbf)
+        log(len(ways), "rail ways")
+        graph = osm.RailGraph(ways)
+        log(len(graph.xy), "junctions,", len(graph.edges), "edges")
+        router = Router(graph, osm.project(lonlat[:, 0], lonlat[:, 1]))
+        router.prepare_bulk()
+        saved.write_bytes(pickle.dumps(router))
     log("stations snapped")
 
     lookup = dict(stops.select("eva", "place").iter_rows())
@@ -110,7 +117,15 @@ def main() -> None:
             key = lookup[a], lookup[b]
             ranked[key] = ranked.get(key, 0) + n
     order = sorted(ranked, key=lambda k: -ranked[k])
-    net = network.build(router, lonlat, order)
+    targets: dict[int, list[int]] = {}
+    for a, b in order:
+        targets.setdefault(a, []).append(b)
+    routes = {}
+    for k, (a, ends) in enumerate(targets.items()):
+        routes |= {(a, b): path for b, path in router.paths_from(a, ends).items()}
+        if k % 1000 == 999:
+            log("routed from", k + 1, "of", len(targets), "stations")
+    net = network.build(router, lonlat, order, paths=routes)
     traffic = sum(ranked.values())
     share = sum(ranked[k] for k in order if net.routed[k]) / traffic
     log(

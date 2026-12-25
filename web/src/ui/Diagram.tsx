@@ -1,3 +1,4 @@
+import { context2d } from "../canvas";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Clock } from "../clock";
 import { mileage, pathsAlong, type Path } from "../diagram/corridor";
@@ -180,7 +181,7 @@ function draw(el: HTMLCanvasElement, scene: Scene): void {
     el.width = Math.round(w * ratio);
     el.height = Math.round(h * ratio);
   }
-  const c = el.getContext("2d")!;
+  const c = context2d(el);
   c.setTransform(ratio, 0, 0, ratio, 0, 0);
   c.fillStyle = PANEL;
   c.fillRect(0, 0, w, h);

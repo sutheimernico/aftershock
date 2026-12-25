@@ -1,3 +1,4 @@
+import { context2d } from "../canvas";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { DAY_END, DAY_START, SPEEDS, type Clock } from "../clock";
 import { BIN_MINUTES, type Closure, type Wave } from "../engine/session";
@@ -75,7 +76,7 @@ function draw(el: HTMLCanvasElement, wave: Wave | null, bands: Bands | null, clo
   const { clientWidth: w, clientHeight: h } = el;
   el.width = Math.round(w * ratio);
   el.height = Math.round(h * ratio);
-  const c = el.getContext("2d")!;
+  const c = context2d(el);
   c.scale(ratio, ratio);
   const x = (m: number) => PAD + ((m - DAY_START) / (DAY_END - DAY_START)) * (w - 2 * PAD);
   const floor = h - 20;

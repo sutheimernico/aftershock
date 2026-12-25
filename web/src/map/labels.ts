@@ -1,4 +1,5 @@
 /** Station names on a 2D canvas above the map, most important first, never overlapping. */
+import { context2d } from "../canvas";
 import type { Closure } from "../engine/session";
 import { INK, LAMP_RED, PANEL, TRACK } from "../theme";
 import type { Atlas } from "../world";
@@ -26,7 +27,7 @@ export class Labels {
     /** Places, the ones people know first. */
     private readonly order: ArrayLike<number>,
   ) {
-    this.context = canvas.getContext("2d")!;
+    this.context = context2d(canvas);
   }
 
   draw(camera: Camera, ratio: number, marks: Marks): void {

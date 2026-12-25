@@ -69,3 +69,13 @@ def test_locate_and_simplify():
     assert locate(line, np.array([100, 40.0]))[0] == pytest.approx(0)
     assert locate(line, np.array([100, 40.0]))[1] == pytest.approx(140, abs=0.1)
     assert simplify(line, 1.0).tolist() == [True, False, True, True]
+
+
+def test_bulk_routing_agrees_with_the_single_search(world):
+    router, _ = world
+    router.prepare_bulk()
+    places = range(5)
+    for a in places:
+        others = [b for b in places if b != a]
+        for b, path in router.paths_from(a, others).items():
+            assert path == router.path(a, b), (a, b)

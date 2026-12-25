@@ -57,13 +57,18 @@ def cut(line: np.ndarray, xy: np.ndarray, start: float, end: float) -> np.ndarra
     return np.stack([np.interp(at, along, line[:, 0]), np.interp(at, along, line[:, 1])], axis=1)
 
 
-def build(router: Router, lonlat: np.ndarray, pairs: list[tuple[int, int]], tolerance=45.0) -> Network:
-    """pairs of place numbers, most frequent first, so each section takes its shape from its main traffic."""
+def build(
+    router: Router, lonlat: np.ndarray, pairs: list[tuple[int, int]], tolerance=45.0, paths: dict | None = None
+) -> Network:
+    """pairs of place numbers, most frequent first, so each section takes its shape from its main traffic.
+
+    `paths` holds routes found beforehand with `Router.paths_from`.
+    """
     net = Network()
     for a, b in pairs:
         if (a, b) in net.chains:
             continue
-        path = router.path(a, b)
+        path = router.path(a, b) if paths is None else paths[a, b]
         if not path:
             chain, marks = [a, b], [0.0, 1.0]
             line = np.stack([lonlat[a], lonlat[b]])
