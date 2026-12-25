@@ -1,0 +1,48 @@
+{
+ "measured": "2026-12-25T12:38",
+ "viewport": "1440x900",
+ "renderer": "ANGLE (Microsoft Corporation, D3D12 (Intel(R) Iris(R) Xe Graphics), OpenGL 4.1)",
+ "load_average": 5.05,
+ "threads": 2,
+ "runs": [
+  {
+   "name": "Germany, real day, evening peak",
+   "trains": 2194,
+   "frames": 358,
+   "frame_ms": {
+    "median": 16.8,
+    "p95": 33.5
+   },
+   "script_ms": {
+    "median": 3.6,
+    "p95": 5.9
+   }
+  },
+  {
+   "name": "Germany, closure of Hannover Hbf",
+   "trains": 2105,
+   "frames": 270,
+   "frame_ms": {
+    "median": 33.4,
+    "p95": 50.3
+   },
+   "script_ms": {
+    "median": 3.2,
+    "p95": 14
+   }
+  },
+  {
+   "name": "one train and its line",
+   "trains": 2105,
+   "frames": 195,
+   "frame_ms": {
+    "median": 33.5,
+    "p95": 66.9
+   },
+   "script_ms": {
+    "median": 3.9,
+    "p95": 16.3
+   }
+  }
+ ]
+}
