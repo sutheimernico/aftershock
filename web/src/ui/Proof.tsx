@@ -66,6 +66,12 @@ function Benchmark({ rows, index }: { rows: BenchmarkRow[]; index: Index }) {
     rows.find((r) => r.slice === slice && r.model === model && r.horizon === horizon);
   const best = (horizon: string) =>
     Math.min(...MODELS.map((m) => Number(cell(m.id, horizon)?.mae ?? Infinity)).map((v) => Math.round(v * 100)));
+  // The verdict follows the numbers, so it stays true when they change.
+  const ahead = (a: string, b: string) => HORIZONS.every((h) => Number(cell(a, h)?.mae) < Number(cell(b, h)?.mae));
+  const verdict = [
+    ahead("trees", "network_full") && "Das Netzmodell allein ist schlechter als das Lernverfahren ohne Netz.",
+    ahead("hybrid", "trees") && "Bekommt das Lernverfahren die Rechnung des Netzmodells dazu, ist es auf jede Entfernung am besten.",
+  ].filter(Boolean);
   const coverage = HORIZONS.map((h) => Number(cell("network_full", h)?.coverage80 ?? 0) * 100);
   const top = Math.max(...rows.filter((r) => r.slice === slice && HORIZONS.includes(r.horizon)).map((r) => Number(r.mae)));
   return (
@@ -75,6 +81,11 @@ function Benchmark({ rows, index }: { rows: BenchmarkRow[]; index: Index }) {
         Oktober, die das Modell nie gesehen hat. Die Tabelle zeigt, um wie viele Minuten jede Vorhersage im Schnitt
         danebenliegt. Die beste ist markiert.
       </p>
+      {verdict.length > 0 && (
+        <p>
+          <b>{verdict.join(" ")}</b>
+        </p>
+      )}
       <div className="switch narrow" role="group" aria-label="Welche Züge">
         {SLICES.map((s) => (
           <button key={s.id} type="button" aria-pressed={slice === s.id} onClick={() => setSlice(s.id)}>
