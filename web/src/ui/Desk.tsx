@@ -1,4 +1,4 @@
-import { useState, type Ref } from "react";
+import { useEffect, useState, type Ref } from "react";
 import type { Clock } from "../clock";
 import type { Bands } from "../engine/ensemble";
 import type { Closure } from "../engine/session";
@@ -36,6 +36,11 @@ export function targetName(world: DayWorld, closure: Closure): string {
 export function Desk(props: Props) {
   const { world, view, clock, closure, mode, result, bands, onClosure, onMode } = props;
   const [open, setOpen] = useState(false);
+  // On a phone the open sheet would hide the train that was just chosen.
+  const { train } = props;
+  useEffect(() => {
+    if (train !== null) setOpen(false);
+  }, [train]);
   const change = (part: Partial<Closure>) => {
     if (!closure) return;
     onClosure({ ...closure, ...part });

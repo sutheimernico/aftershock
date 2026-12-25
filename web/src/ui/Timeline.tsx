@@ -58,7 +58,7 @@ export function Timeline({ clock, wave, bands, closure }: Props) {
       <div className="track">
         <canvas ref={canvas} aria-hidden="true" />
         <div className="needle" style={{ left: `calc(${PAD}px + (100% - ${2 * PAD}px) * ${share})` }}>
-          {level >= 1 && <span className={isLeft ? "left" : ""}>{amount(level)} min zusätzlich unterwegs</span>}
+          {level >= 1 && <span className={isLeft ? "left" : ""}>{amount(level)} min zusätzlich<i> unterwegs</i></span>}
         </div>
         <input
           type="range"
