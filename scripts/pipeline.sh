@@ -6,11 +6,12 @@ cd "$(dirname "$0")/.."
 export OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=2 POLARS_MAX_THREADS=4
 py() { ${RUN:-} uv run python "$@"; }
 
+[ -x engine/target/release/domino ] || ${RUN:-} scripts/build_engine.sh -q
+[ -f data/sections.parquet ] || py scripts/build_network.py
 for plan in .cache/plan/plan-????-??.parquet; do
   month=$(basename "$plan" .parquet); month=${month#plan-}
   compgen -G ".cache/platforms/$month-*.parquet" > /dev/null || py scripts/platforms.py "$month"
 done
-${RUN:-} scripts/build_engine.sh -q
 py scripts/fit.py constants
 for split in train tree val test; do py scripts/fit.py pack "$split"; done
 py scripts/fit.py noise

@@ -19,7 +19,8 @@ from domino import assemble, links, noise, pack, paths, runs, tables
 PACKS = paths.CACHE / "packs"
 ENGINE = paths.ROOT / "engine/target/release/domino"
 PLATFORMS = paths.CACHE / "platforms"
-TRAIN_DAYS, NOISE_DAYS, TREE_DAYS = 120, 40, 32
+TRAIN_DAYS, NOISE_DAYS, TREE_DAYS, CALIBRATION_DAYS = 100, 32, 28, 16
+HISTORY = paths.MODEL / "history"  # arrivals of all training days, for the median baseline
 BEGAN = time.time()
 
 
@@ -29,8 +30,10 @@ def log(*text: object) -> None:
 
 def days_of(split: str) -> list:
     """Days for the tree models of the benchmark never contribute to the network's own constants."""
-    if split in ("val", "test"):
-        return usable(split)
+    if split == "val":
+        return spread(usable("val"), CALIBRATION_DAYS)
+    if split == "test":
+        return usable("test")
     train = spread(usable("train"), TRAIN_DAYS)
     if split == "train":
         return spread(train, NOISE_DAYS)
@@ -95,8 +98,11 @@ def fit_constants() -> None:
 
     run_keys, dwell_keys = ["place", "to", "cat"], ["place", "cat"]
     late_runs, late_dwells, run_plans, dwell_plans, gaps, pairs, origins = [], [], [], [], [], [], []
+    HISTORY.mkdir(exist_ok=True, parents=True)
     for day in train:
         stops = runs.legs_of(runs.clean(runs.load(day), place_of))
+        seen = stops.filter(~pl.col("ca") & pl.col("da").is_not_null())
+        seen.select("trip", "seq", "line", "type", "place", "pa", "da").write_parquet(HISTORY / f"{day}.parquet")
         run, dwell = tables.run_samples(stops), tables.dwell_samples(stops)
         late_runs.append(run.filter(tables.is_late()).with_columns(day=pl.lit(day)))
         late_dwells.append(dwell.filter(tables.is_late()))

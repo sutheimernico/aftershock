@@ -16,7 +16,7 @@ import numpy as np
 import polars as pl
 
 from domino import pack, paths, scoring
-from fit import ENGINE, PACKS, days_of, usable
+from fit import ENGINE, HISTORY, PACKS, TRAIN_DAYS, days_of, spread, usable
 
 SNAPSHOTS = [7 * 60, 10 * 60 + 30, 14 * 60, 17 * 60, 20 * 60]
 HORIZON, SAMPLES = 150, 100
@@ -55,10 +55,8 @@ def simulate() -> None:
 
 def history() -> tuple[pl.DataFrame, pl.DataFrame]:
     """Usual arrival delay, from fit days only: per train and stop, and per line, place and hour."""
-    columns = ["trip", "seq", "line", "type", "place", "pa", "da", "ca"]
-    seen = pl.concat(
-        pl.scan_parquet(PACKS / "train" / f"{d}.parquet").select(columns) for d in days_of("train")
-    ).filter(~pl.col("ca") & pl.col("da").is_not_null())
+    train = spread(usable("train"), TRAIN_DAYS)
+    seen = pl.concat(pl.scan_parquet(HISTORY / f"{d}.parquet") for d in train)
 
     def usual(prefix: str) -> list[pl.Expr]:
         return [pl.col("da").quantile(q).cast(pl.Float32).alias(f"{prefix}{round(q * 100)}") for q in (0.5, 0.9)]
@@ -166,7 +164,7 @@ def score() -> None:
     by_train, by_line = history()
     log("history of", by_train.height, "train stops")
     everything = {"tree": ["full"], "val": list(VARIANTS), "test": list(VARIANTS)}
-    days = {"tree": days_of("tree"), "val": usable("val"), "test": usable("test")}
+    days = {"tree": days_of("tree"), "val": days_of("val"), "test": days_of("test")}
     rows = {
         split: with_history(
             pl.concat(snapshot_rows(split, d, run_min, everything[split]) for d in days[split]), by_train, by_line
