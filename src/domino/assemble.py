@@ -27,10 +27,6 @@ class Encoder:
     def directed(self, u: int, v: int) -> int:
         return self.section_number[min(u, v), max(u, v)] * 2 + (u > v)
 
-    def first_sections(self) -> pl.DataFrame:
-        rows = [(a, b, self.directed(c[0], c[1])) for a, b, c in self.legs.select("a", "b", "chain").iter_rows()]
-        return pl.DataFrame(rows, schema={"place": pl.Int32, "to": pl.Int32, "section": pl.Int32}, orient="row")
-
     def set_run_classes(self, seen: pl.DataFrame) -> pl.DataFrame:
         """seen: place, to, cat, ... per class met in training. Classes 0 to 2 are for legs never met, by category."""
         numbered = seen.join(self.leg_of, on=["place", "to"], how="inner").sort("leg", "cat")

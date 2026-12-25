@@ -60,11 +60,24 @@ def spread(days: list, count: int) -> list:
     return [days[i] for i in np.linspace(0, len(days) - 1, count).round().astype(int)]
 
 
+def fit_headways(files: list) -> None:
+    """Headways from every train that enters a section, also those that run through a station without stopping."""
+    target = paths.MODEL / "gaps.bin"
+    subprocess.run([ENGINE, "gaps", PACKS / "net.bin", target, *files], check=True)
+    headway = tables.headways(pack.load(target)["gaps"].reshape(-1, tables.HEADWAY_WINDOW + 1))
+    pack.save(PACKS / "net.bin", pack.load(PACKS / "net.bin") | {"headway": headway})
+    summary = json.loads((paths.RESULTS / "fit.json").read_text())
+    summary |= {"sections_with_headway": int((headway > 0).sum()), "directed_sections": len(headway)}
+    (paths.RESULTS / "fit.json").write_text(json.dumps(summary, indent=1) + "\n")
+    log("headway known for", int((headway > 0).sum()), "of", len(headway), "directed sections")
+
+
 def fit_noise() -> None:
     """Let the engine explain the packed training days and store what it cannot explain as residual tables."""
     residual_dir = paths.CACHE / "residuals"
     residual_dir.mkdir(exist_ok=True)
     files = [PACKS / "train" / f"{d}.bin" for d in days_of("train")]
+    fit_headways(files)
     subprocess.run([ENGINE, "residuals", PACKS / "net.bin", residual_dir, *files], check=True)
     parts = []
     for file in files:
@@ -92,12 +105,11 @@ def fit_noise() -> None:
 
 def fit_constants() -> None:
     encoder, place_of = new_encoder()
-    first_section = encoder.first_sections()
     train = spread(usable("train"), TRAIN_DAYS)
     log(len(train), "training days", train[0], "to", train[-1])
 
     run_keys, dwell_keys = ["place", "to", "cat"], ["place", "cat"]
-    late_runs, late_dwells, run_plans, dwell_plans, gaps, pairs, origins = [], [], [], [], [], [], []
+    late_runs, late_dwells, run_plans, dwell_plans, pairs, origins = [], [], [], [], [], []
     HISTORY.mkdir(exist_ok=True, parents=True)
     for day in train:
         stops = runs.legs_of(runs.clean(runs.load(day), place_of))
@@ -108,7 +120,6 @@ def fit_constants() -> None:
         late_dwells.append(dwell.filter(tables.is_late()))
         run_plans.append(run.group_by(run_keys).agg(pl.col("planned").median()))
         dwell_plans.append(dwell.group_by(dwell_keys).agg(pl.col("planned").median()))
-        gaps.append(tables.departure_gaps(stops, first_section))
         platforms = pl.read_parquet(PLATFORMS / f"{day}.parquet").with_columns(pl.col("platform").cast(pl.String))
         pairs.append(links.candidates(stops, platforms).with_columns(day=pl.lit(day)))
         origins.append(stops.filter(pl.col("first") & ~pl.col("cd")).select("cat", "dd"))
@@ -121,11 +132,7 @@ def fit_constants() -> None:
     dwell_table = tables.shrunk_minimum(
         pl.concat(late_dwells), pl.concat(dwell_plans).group_by(dwell_keys).agg(pl.col("planned").median()), dwell_keys
     )
-    headway = tables.headways(
-        pl.concat(gaps).group_by("section", "gap").agg(pl.col("n").sum()), encoder.sections.height * 2
-    )
     unused = tables.unused_slack(runs_late, run_table)
-    log("headway known for", int((headway > 0).sum()), "of", len(headway), "directed sections")
 
     all_pairs = pl.concat(pairs)
     proof = links.evidence(all_pairs, links.share_later(pl.concat(origins)))
@@ -144,7 +151,7 @@ def fit_constants() -> None:
     rows = dwell_table.with_columns(c=assemble.ORIGIN_CLASSES + pl.col("place") * 3 + pl.col("cat").cast(pl.Int32))
     dwell_min[rows["c"].to_numpy()] = np.round(rows["minimum"].to_numpy() * 10).clip(0, 60000)
     fitted = {
-        "headway": headway,
+        "headway": np.zeros(encoder.sections.height * 2, np.uint8),  # see fit_headways
         "run_min": run_min,
         "dwell_min": dwell_min,
         "unused_slack": unused,
@@ -161,8 +168,6 @@ def fit_constants() -> None:
     summary = {
         "train_days": [str(d) for d in train],
         "noise_days": len(days_of("train")),
-        "sections_with_headway": int((headway > 0).sum()),
-        "directed_sections": len(headway),
         "turn_minutes": {str(k): round(v, 1) for k, v in turn.items()},
         "platform_pairs": belief.height,
         "pairs_believed": belief.filter(pl.col("belief") > 0.5).height,

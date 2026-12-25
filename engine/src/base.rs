@@ -146,6 +146,22 @@ impl Base {
         base
     }
 
+    /// Counts the real minutes between trains that enter the same directed section one after the other, into
+    /// `[section][minute]`. Coupled trains, planned and seen in the same minute, are one train here.
+    pub fn count_gaps(&self, day: &Day, window: usize, counts: &mut [i32]) {
+        for (section, bounds) in self.claim_first.windows(2).enumerate() {
+            for pair in self.claims[bounds[0] as usize..bounds[1] as usize].windows(2) {
+                let (a, b) = (pair[0] as usize, pair[1] as usize);
+                let gap = self.time[b] - self.time[a];
+                let coupled = gap == 0 && day.planned[a] == day.planned[b];
+                let minute = ((gap + MINUTE / 2) / MINUTE) as usize;
+                if !coupled && minute < window {
+                    counts[section * window + minute] += 1;
+                }
+            }
+        }
+    }
+
     fn chain_runs(&mut self, day: &Day) {
         for run in 0..day.runs() {
             let (first, end) = (day.run_first[run] as usize, day.run_first[run + 1] as usize);

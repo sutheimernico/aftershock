@@ -169,3 +169,15 @@ fn incremental_equals_full_rerun() {
     }
     assert!(moved > 200_000, "the comparison needs real consequences, got {moved}");
 }
+
+#[test]
+fn gaps_are_counted_per_section_and_coupled_trains_are_one() {
+    // Two coupled trains, the next one 7 minutes later, one more 30 minutes later (outside the window).
+    let runs: Vec<_> = [600, 600, 607, 637].iter().map(|&at| local(3, at, |_| (0, 0))).collect();
+    let w = world(&line_net(3, 0), &day_pack(&runs, &[]));
+    let mut counts = vec![0; w.net.headway.len() * 16];
+    w.base.count_gaps(&w.day, 16, &mut counts);
+    let section = w.day.section[w.day.stop_dep[0] as usize] as usize;
+    let seen: Vec<_> = counts[section * 16..][..16].iter().enumerate().filter(|c| *c.1 > 0).collect();
+    assert_eq!(seen, [(7, &1)]);
+}

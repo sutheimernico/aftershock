@@ -8,11 +8,14 @@ use domino_engine::reference::Reference;
 use domino_engine::whatif::{Closure, Draw, Target, WhatIf};
 use std::time::Instant;
 
-const USAGE: &str = "domino residuals <net> <out dir> <day>...
+const USAGE: &str = "domino gaps <net> <out> <day>...
+domino residuals <net> <out dir> <day>...
 domino forecast <net> <out dir> <times, minutes, comma separated> <horizon min> <samples> <links: tch or -, then @place:id:from:until if closed> <day>...
 domino whatif <net> <day> <place|section> <id> <from min> <until min> <draws> <out>
 domino bench <net> <day> <place>";
 
+/// Gaps between trains are counted from 0 to 15 minutes, like `HEADWAY_WINDOW` in the fitting code.
+const GAP_WINDOW: usize = 16;
 /// Quantile levels written by `forecast`.
 const LEVELS: [f32; 11] = [0.02, 0.05, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 0.95, 0.98];
 
@@ -75,6 +78,19 @@ fn run(args: &[String]) -> Result<(), String> {
                 w.i16s("residual", &r.residual).u8s("behind", &r.behind);
                 write(&format!("{}/{}.bin", args[2], stem(path)), &w)
             })
+        }
+        (Some("gaps"), 4..) => {
+            let net = Net::parse(&read(&args[1])?)?;
+            let total = std::sync::Mutex::new(vec![0; net.headway.len() * GAP_WINDOW]);
+            each_day(&args[3..], |path| {
+                let day = Day::parse(&read(path)?, &net)?;
+                let base = Base::new(&day, &net);
+                base.count_gaps(&day, GAP_WINDOW, &mut total.lock().map_err(|e| e.to_string())?);
+                Ok(())
+            })?;
+            let mut w = Writer::default();
+            w.i32s("gaps", &total.lock().map_err(|e| e.to_string())?);
+            write(&args[2], &w)
         }
         (Some("forecast"), 8..) => {
             let net = Net::parse(&read(&args[1])?)?;

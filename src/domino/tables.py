@@ -85,27 +85,11 @@ def unused_slack(samples: pl.DataFrame, minimum: pl.DataFrame, levels: int = 16)
     return np.round(np.quantile(used, (np.arange(levels) + 0.5) / levels) * 256).astype(np.uint16)
 
 
-def departure_gaps(legs: pl.DataFrame, section_of_leg: pl.DataFrame) -> pl.DataFrame:
-    """Histogram of the real minutes between consecutive departures into the same directed section."""
-    return (
-        legs.filter(~pl.col("last") & ~pl.col("cd"))
-        .join(section_of_leg, on=["place", "to"], how="inner")
-        .with_columns(at=pl.col("pd") + pl.col("dd"))
-        .sort("section", "at", "pd")
-        .with_columns(
-            gap=pl.col("at").diff().over("section"),
-            coupled=(pl.col("pd").diff().over("section") == 0),
-        )
-        .filter(pl.col("gap").is_between(0, HEADWAY_WINDOW) & ~(pl.col("coupled") & (pl.col("gap") == 0)))
-        .group_by("section", "gap")
-        .agg(n=pl.len())
-    )
+def headways(table: np.ndarray) -> np.ndarray:
+    """Tenths of a minute per directed section, from counts of the real gaps in minutes: `[section][gap]`.
 
-
-def headways(gaps: pl.DataFrame, sections: int) -> np.ndarray:
-    """Tenths of a minute per directed section; 0 where the data show trains leaving side by side, or too little."""
-    table = np.zeros((sections, HEADWAY_WINDOW + 1))
-    table[gaps["section"].to_numpy(), gaps["gap"].to_numpy()] = gaps["n"].to_numpy()
+    0 where the data show trains side by side, or too few trains. That understates queues rather than inventing them.
+    """
     pairs = table.sum(1)
     share = np.cumsum(table, 1) / np.maximum(pairs, 1)[:, None]
     first = (share >= 0.05).argmax(1)

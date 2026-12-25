@@ -25,8 +25,8 @@ def test_minimum_uses_late_trains_and_shrinks_thin_evidence():
 
 
 def test_headway_only_where_trains_never_leave_side_by_side():
-    gaps = pl.DataFrame(
-        [(0, 2, 40), (0, 3, 100), (0, 10, 300), (1, 0, 60), (1, 1, 60), (1, 8, 300), (2, 3, 20)],
-        schema=["section", "gap", "n"], orient="row",
-    )  # fmt: skip
-    assert tables.headways(gaps, 3).tolist() == [15, 0, 0]
+    gaps = np.zeros((3, tables.HEADWAY_WINDOW + 1), int)
+    gaps[0, [2, 3, 10]] = 40, 100, 300
+    gaps[1, [0, 1, 8]] = 60, 60, 300
+    gaps[2, 3] = 20
+    assert tables.headways(gaps).tolist() == [15, 0, 0]
