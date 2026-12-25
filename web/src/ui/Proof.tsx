@@ -167,6 +167,8 @@ function Scores({ benchmarks, trainDays }: { benchmarks: Benchmark[]; trainDays:
 
 function Cases({ studies }: { studies: CaseStudies }) {
   const { direct, spread } = studies;
+  const worseThanSaid = studies.cases.filter((c) => (c.direct.mean_predicted ?? 0) < (c.direct.mean_delay ?? 0)).length;
+  const misled = studies.cases.filter((c) => (c.spread.mae_told ?? 0) > (c.spread.mae_blind ?? 0)).length;
   return (
     <>
       <h3>Echte Sperrungen nachgerechnet</h3>
@@ -175,16 +177,25 @@ function Cases({ studies }: { studies: CaseStudies }) {
         bekommt gesagt, wie lange es noch dauert.
       </p>
       <p>
-        Die eigentliche Probe sind Züge, die dort gar nicht halten und die das Modell trotzdem später erwartet:{" "}
-        {spread.arrivals.toLocaleString("de-DE")} Ankünfte. Der Fehler im Schnitt: {one(spread.mae_told)} Minuten mit dem
-        Wissen um die Sperrung, {one(spread.mae_blind)} ohne dieses Wissen, {one(spread.mae_stays)}, wenn man die
-        Verspätung einfach stehen lässt.
+        <b>
+          Die Spannen sind bei Sperrungen zu eng: Statt 80 % lagen nur {Math.round(direct.coverage80 * 100)} % der Ankünfte
+          darin.{" "}
+          {worseThanSaid > 0 &&
+            (worseThanSaid === studies.cases.length
+              ? "Und es kam in jedem Fall schlimmer als berechnet."
+              : `In ${worseThanSaid} von ${studies.cases.length} Fällen kam es schlimmer als berechnet.`)}
+        </b>
       </p>
       <p>
-        Bei Zügen, die durch den gesperrten Bahnhof mussten, ist es leichter, denn die Dauer verrät viel:{" "}
-        {one(direct.mae_told)} gegen {one(direct.mae_stays)} Minuten. Tage, an denen dort vor allem Züge ausfielen, sind
-        nicht dabei.
+        Züge durch den gesperrten Bahnhof: Das Modell liegt im Schnitt {one(direct.mae_told)} Minuten daneben. Lässt man die
+        Verspätung einfach stehen, sind es {one(direct.mae_stays)}.
       </p>
+      <p>
+        Züge, die dort gar nicht halten und die das Modell trotzdem später erwartet, sind die eigentliche Probe:{" "}
+        {one(spread.mae_told)} Minuten daneben, ohne Wissen um die Sperrung {one(spread.mae_blind)}. Das sind nur{" "}
+        {spread.arrivals} Ankünfte, und in {misled} von {spread.cases} Fällen machte dieses Wissen die Vorhersage schlechter.
+      </p>
+      <p>Tage, an denen dort vor allem Züge ausfielen, sind nicht dabei.</p>
       <table className="cases">
         <thead>
           <tr>

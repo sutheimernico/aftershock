@@ -39,8 +39,8 @@ export interface CaseErrors {
 
 export interface CaseStudies {
   standstills_found: number;
-  direct: { cases: number; arrivals: number; mae_told: number; mae_blind: number; mae_stays: number };
-  spread: { cases: number; arrivals: number; mae_told: number; mae_blind: number; mae_stays: number };
+  direct: { cases: number; arrivals: number; mae_told: number; mae_blind: number; mae_stays: number; coverage80: number };
+  spread: { cases: number; arrivals: number; mae_told: number; mae_blind: number; mae_stays: number; coverage80: number };
   cases: { day: string; name: string; from: number; until: number; direct: CaseErrors; spread: CaseErrors }[];
 }
 

@@ -186,7 +186,7 @@ function Consequences({ world, result, closure, bands, train, onTrain }: Props &
         </div>
       </dl>
       <p className="basis">
-        Modellrechnung ohne Ausfälle und Umleitungen.{" "}
+        Modellrechnung ohne Ausfälle und Umleitungen, in echt kam es oft schlimmer.{" "}
         {!b
           ? "Rechnet noch …"
           : bands.done

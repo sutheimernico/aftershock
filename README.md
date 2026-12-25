@@ -94,24 +94,42 @@ bug was found through these days, so this is no longer an untouched test.
 Reproduce: `scripts/pipeline.sh`, or `scripts/benchmark.py simulate full` (about 14 minutes for all 37 days at 2.5 cores) and
 `scripts/benchmark.py score` (about 17 minutes). Setup, days and fixed errors: `results/benchmark_setup.json`.
 
-CASES
+### Real standstills
+
+On 12 test days the model was told that a station had stopped and for how long, ten minutes in, and had to predict the next four
+hours (`scripts/cases.py`, `results/cases.json`; the largest standstill of each day, days with mostly cancelled trains left out).
+
+| Mean absolute error, minutes | told | not told | delay stays |
+|---|---|---|---|
+| trains due at the station (1,312 arrivals) | 13.3 | 24.4 | 29.8 |
+| trains that never call there but were expected to be hit (286 arrivals, 9 days) | 16.1 | 22.6 | 25.8 |
+
+- **The what-if ranges are far too narrow: the 80 % range held only 43 % and 44 % of these arrivals.** Red Signal and Track
+  Record say so.
+- In all 12 cases the trains due at the station came later than predicted.
+- For trains elsewhere, knowing about the closure made the forecast worse on 3 of 9 days, most of all at Stuttgart Nord (16.3 against
+  5.8 minutes).
+
+### Other measurements
 
 | What | Measured | Command, file |
 |---|---|---|
 | Inferred turnarounds, August (not used for fitting), 12 days | where a link is published and the platform rule has a candidate, it names the same run in 97.1 % of 10,703 cases | `scripts/turnarounds.py`, `results/turnarounds.json` |
 | Same days, first run came in too late | the second run waited in 94.5 % (regional) and 90.8 % (S-Bahn) of believed pairs; 17.1 % and 16.3 % expected by chance. Long distance: 70.2 % of only 57 | same |
+| Frame time, Intel Iris Xe through WSL, 1440x900, laptop throttled and busy | median 16.8 ms on the real day with 2,194 trains, 33 ms with a closure or a chosen train; 3 to 4 ms of it is script. **60 fps is not reached throughout.** | `web/e2e/frames.mjs`, `results/frames.json` |
 | Track routing | 99.88 % of leg traffic routed on OpenStreetMap tracks | log line of `scripts/build_network.py`, no result file |
 
 ## Limits
 
 - **Connections between trains are not modelled.** No train waits for passengers of another one.
+- What-if ranges cover the randomness the model knows, not its own errors; see the standstills above.
 - A closure diverts and cancels nothing. Freight trains and trains without live data are missing.
 - What-if results are model output, not proof of cause.
 - 108,595 of 112,261 platform pairs are believed to be turnarounds; the data almost never says so directly.
 - Headways are only set where the data show no trains side by side, so queues are understated.
 - Trains of the previous day are missing after midnight.
 - Under software rendering (SwiftShader) the page once froze after clicking a train. Fixed by drawing the text layer on the
-  CPU there; the regression test is written, but the end-to-end suite has never run. Not seen on a real GPU.
+  CPU there; the regression test is written, and passes on the GPU of the test laptop. The suite was not completed under software rendering.
 
 ## Data and licences
 

@@ -1,0 +1,396 @@
+{
+ "standstills_found": 2291,
+ "rule": "no movement for 25 to 240 minutes, at least 8 events due, 70 % of them held; largest per day",
+ "direct": {
+  "cases": 12,
+  "arrivals": 1312,
+  "coverage80": 0.425,
+  "mae_told": 13.348,
+  "mae_told_without_links": 15.865,
+  "mae_blind": 24.367,
+  "mae_stays": 29.769
+ },
+ "spread": {
+  "cases": 9,
+  "arrivals": 286,
+  "coverage80": 0.441,
+  "mae_told": 16.072,
+  "mae_told_without_links": 17.985,
+  "mae_blind": 22.576,
+  "mae_stays": 25.764
+ },
+ "cases": [
+  {
+   "place": 179,
+   "from": 1020,
+   "until": 1053,
+   "planned": 30,
+   "held": 26,
+   "cancelled": 4,
+   "day": "2026-10-16",
+   "name": "Stuttgart Nord",
+   "now": 1030,
+   "direct": {
+    "arrivals": 150,
+    "trains": 15,
+    "mean_delay": 32.7,
+    "mean_predicted": 12.4,
+    "coverage80": 0.233,
+    "mae_told": 20.28,
+    "mae_told_without_links": 20.9,
+    "mae_blind": 26.25,
+    "mae_stays": 32.26
+   },
+   "spread": {
+    "arrivals": 77,
+    "trains": 14,
+    "mean_delay": 8.0,
+    "mean_predicted": 24.1,
+    "coverage80": 0.143,
+    "mae_told": 16.25,
+    "mae_told_without_links": 14.51,
+    "mae_blind": 5.81,
+    "mae_stays": 6.03
+   }
+  },
+  {
+   "place": 143,
+   "from": 942,
+   "until": 984,
+   "planned": 29,
+   "held": 23,
+   "cancelled": 6,
+   "day": "2026-09-26",
+   "name": "Hamburg-Veddel",
+   "now": 952,
+   "direct": {
+    "arrivals": 174,
+    "trains": 14,
+    "mean_delay": 29.8,
+    "mean_predicted": 19.2,
+    "coverage80": 0.368,
+    "mae_told": 11.66,
+    "mae_told_without_links": 16.39,
+    "mae_blind": 27.27,
+    "mae_stays": 29.37
+   },
+   "spread": {
+    "arrivals": 98,
+    "trains": 19,
+    "mean_delay": 30.4,
+    "mean_predicted": 30.0,
+    "coverage80": 0.582,
+    "mae_told": 12.37,
+    "mae_told_without_links": 12.91,
+    "mae_blind": 22.9,
+    "mae_stays": 27.48
+   }
+  },
+  {
+   "place": 297,
+   "from": 937,
+   "until": 969,
+   "planned": 20,
+   "held": 20,
+   "cancelled": 0,
+   "day": "2026-09-18",
+   "name": "Düsseldorf-Hamm",
+   "now": 947,
+   "direct": {
+    "arrivals": 131,
+    "trains": 10,
+    "mean_delay": 25.4,
+    "mean_predicted": 13.3,
+    "coverage80": 0.336,
+    "mae_told": 12.11,
+    "mae_told_without_links": 12.47,
+    "mae_blind": 19.1,
+    "mae_stays": 22.64
+   },
+   "spread": {
+    "arrivals": 7,
+    "trains": 1,
+    "mean_delay": 14.4,
+    "mean_predicted": 7.9,
+    "coverage80": 1.0,
+    "mae_told": 6.49,
+    "mae_told_without_links": 6.49,
+    "mae_blind": 13.0,
+    "mae_stays": 14.43
+   }
+  },
+  {
+   "place": 122,
+   "from": 950,
+   "until": 994,
+   "planned": 20,
+   "held": 19,
+   "cancelled": 1,
+   "day": "2026-09-20",
+   "name": "Braunschweig Hbf",
+   "now": 960,
+   "direct": {
+    "arrivals": 102,
+    "trains": 15,
+    "mean_delay": 36.7,
+    "mean_predicted": 31.7,
+    "coverage80": 0.637,
+    "mae_told": 9.08,
+    "mae_told_without_links": 11.4,
+    "mae_blind": 25.82,
+    "mae_stays": 35.96
+   },
+   "spread": {
+    "arrivals": 0
+   }
+  },
+  {
+   "place": 147,
+   "from": 1236,
+   "until": 1282,
+   "planned": 19,
+   "held": 19,
+   "cancelled": 0,
+   "day": "2026-09-21",
+   "name": "Oberhausen Hbf",
+   "now": 1246,
+   "direct": {
+    "arrivals": 94,
+    "trains": 11,
+    "mean_delay": 43.4,
+    "mean_predicted": 21.1,
+    "coverage80": 0.096,
+    "mae_told": 22.32,
+    "mae_told_without_links": 23.75,
+    "mae_blind": 32.7,
+    "mae_stays": 38.37
+   },
+   "spread": {
+    "arrivals": 70,
+    "trains": 9,
+    "mean_delay": 54.6,
+    "mean_predicted": 37.9,
+    "coverage80": 0.457,
+    "mae_told": 23.44,
+    "mae_told_without_links": 28.99,
+    "mae_blind": 39.84,
+    "mae_stays": 45.83
+   }
+  },
+  {
+   "place": 952,
+   "from": 987,
+   "until": 1045,
+   "planned": 16,
+   "held": 16,
+   "cancelled": 0,
+   "day": "2026-10-23",
+   "name": "Oberhausen-Holten",
+   "now": 997,
+   "direct": {
+    "arrivals": 99,
+    "trains": 8,
+    "mean_delay": 41.4,
+    "mean_predicted": 32.0,
+    "coverage80": 0.414,
+    "mae_told": 12.42,
+    "mae_told_without_links": 22.45,
+    "mae_blind": 29.17,
+    "mae_stays": 35.09
+   },
+   "spread": {
+    "arrivals": 25,
+    "trains": 3,
+    "mean_delay": 35.7,
+    "mean_predicted": 45.4,
+    "coverage80": 0.68,
+    "mae_told": 12.54,
+    "mae_told_without_links": 22.9,
+    "mae_blind": 30.18,
+    "mae_stays": 31.48
+   }
+  },
+  {
+   "place": 362,
+   "from": 594,
+   "until": 621,
+   "planned": 15,
+   "held": 15,
+   "cancelled": 0,
+   "day": "2026-09-19",
+   "name": "Wuppertal-Barmen",
+   "now": 604,
+   "direct": {
+    "arrivals": 121,
+    "trains": 8,
+    "mean_delay": 19.5,
+    "mean_predicted": 13.6,
+    "coverage80": 0.446,
+    "mae_told": 8.19,
+    "mae_told_without_links": 9.37,
+    "mae_blind": 11.44,
+    "mae_stays": 12.57
+   },
+   "spread": {
+    "arrivals": 2,
+    "trains": 1,
+    "mean_delay": 54.5,
+    "mean_predicted": 43.2,
+    "coverage80": 0.5,
+    "mae_told": 11.35,
+    "mae_told_without_links": 14.2,
+    "mae_blind": 20.05,
+    "mae_stays": 20.5
+   }
+  },
+  {
+   "place": 922,
+   "from": 1072,
+   "until": 1156,
+   "planned": 15,
+   "held": 15,
+   "cancelled": 0,
+   "day": "2026-09-04",
+   "name": "Magdeburg-Eichenweiler",
+   "now": 1082,
+   "direct": {
+    "arrivals": 119,
+    "trains": 8,
+    "mean_delay": 29.9,
+    "mean_predicted": 17.8,
+    "coverage80": 0.403,
+    "mae_told": 12.27,
+    "mae_told_without_links": 13.1,
+    "mae_blind": 27.07,
+    "mae_stays": 27.66
+   },
+   "spread": {
+    "arrivals": 1,
+    "trains": 1,
+    "mean_delay": 47.0,
+    "mean_predicted": 27.1,
+    "coverage80": 1.0,
+    "mae_told": 19.9,
+    "mae_told_without_links": 22.9,
+    "mae_blind": 23.1,
+    "mae_stays": 28.0
+   }
+  },
+  {
+   "place": 175,
+   "from": 1175,
+   "until": 1244,
+   "planned": 14,
+   "held": 14,
+   "cancelled": 0,
+   "day": "2026-09-02",
+   "name": "Leipzig Markt",
+   "now": 1185,
+   "direct": {
+    "arrivals": 94,
+    "trains": 7,
+    "mean_delay": 53.7,
+    "mean_predicted": 38.8,
+    "coverage80": 0.543,
+    "mae_told": 17.71,
+    "mae_told_without_links": 24.83,
+    "mae_blind": 50.83,
+    "mae_stays": 53.24
+   },
+   "spread": {
+    "arrivals": 0
+   }
+  },
+  {
+   "place": 182,
+   "from": 1195,
+   "until": 1220,
+   "planned": 18,
+   "held": 14,
+   "cancelled": 4,
+   "day": "2026-09-22",
+   "name": "Ludwigsburg",
+   "now": 1205,
+   "direct": {
+    "arrivals": 76,
+    "trains": 9,
+    "mean_delay": 21.0,
+    "mean_predicted": 14.8,
+    "coverage80": 0.579,
+    "mae_told": 6.92,
+    "mae_told_without_links": 7.18,
+    "mae_blind": 7.89,
+    "mae_stays": 16.75
+   },
+   "spread": {
+    "arrivals": 2,
+    "trains": 1,
+    "mean_delay": 0.5,
+    "mean_predicted": 14.9,
+    "coverage80": 0.0,
+    "mae_told": 14.45,
+    "mae_told_without_links": 0.4,
+    "mae_blind": 11.4,
+    "mae_stays": 0.5
+   }
+  },
+  {
+   "place": 464,
+   "from": 945,
+   "until": 986,
+   "planned": 14,
+   "held": 14,
+   "cancelled": 0,
+   "day": "2026-09-09",
+   "name": "Delmenhorst",
+   "now": 955,
+   "direct": {
+    "arrivals": 51,
+    "trains": 7,
+    "mean_delay": 64.8,
+    "mean_predicted": 46.8,
+    "coverage80": 0.745,
+    "mae_told": 23.76,
+    "mae_told_without_links": 24.84,
+    "mae_blind": 27.55,
+    "mae_stays": 59.75
+   },
+   "spread": {
+    "arrivals": 0
+   }
+  },
+  {
+   "place": 559,
+   "from": 1180,
+   "until": 1225,
+   "planned": 14,
+   "held": 14,
+   "cancelled": 0,
+   "day": "2026-09-16",
+   "name": "Mering-St Afra",
+   "now": 1190,
+   "direct": {
+    "arrivals": 101,
+    "trains": 7,
+    "mean_delay": 19.9,
+    "mean_predicted": 15.5,
+    "coverage80": 0.644,
+    "mae_told": 7.4,
+    "mae_told_without_links": 7.3,
+    "mae_blind": 7.94,
+    "mae_stays": 12.43
+   },
+   "spread": {
+    "arrivals": 4,
+    "trains": 2,
+    "mean_delay": 59.8,
+    "mean_predicted": 75.2,
+    "coverage80": 0.0,
+    "mae_told": 15.45,
+    "mae_told_without_links": 15.45,
+    "mae_blind": 11.23,
+    "mae_stays": 11.25
+   }
+  }
+ ]
+}
