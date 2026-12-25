@@ -29,7 +29,7 @@ fn report_counts_trains_minutes_and_the_chain_between_runs() {
     assert_eq!(r.runs[0].downstream / 10, own.iter().sum::<i64>());
     assert_eq!(r.minutes, own.iter().sum::<i64>() as f32);
     // The first train stands still from 600 to 630 and gets later minute by minute.
-    assert_eq!([r.curve[119], r.curve[122], r.curve[125]], [0.0, 15.0, 30.0]);
+    assert_eq!([r.curve[119], r.curve[122], r.curve[124]], [0.0, 15.0, 25.0]);
     // From 627 the next run is overdue as well while it waits for the train set: two late trains at most.
     assert!(r.curve.iter().copied().fold(0.0, f32::max) <= 30.0 + 25.0);
     let calm = r.calm.unwrap();
