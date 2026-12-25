@@ -5,7 +5,7 @@ import json
 import polars as pl
 
 from domino import connections, paths, runs
-from fit import spread, usable
+from fit import TRAIN_DAYS, days_of, spread, usable
 
 
 def read(days: list, place_of: pl.DataFrame, linked: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
@@ -22,8 +22,8 @@ def main() -> None:
     place_of = pl.read_parquet(paths.DATA / "places.parquet").select("place", eva="evas").explode("eva")
     linked = pl.read_parquet(paths.MODEL / "turnarounds.parquet").filter(pl.col("belief") > 0.5)
     linked = linked.select("trip", "trip_b")
-    train, check = usable("train"), usable("val")
-    rows, seen = read(spread(train, 120), place_of, linked)
+    train, check = usable("train"), days_of("val")
+    rows, seen = read(spread(train, TRAIN_DAYS), place_of, linked)
     rows = connections.chance(rows, seen)
     pairs, prior = connections.posterior(rows)
     later, _ = read(check, place_of, linked)
