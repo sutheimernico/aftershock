@@ -206,3 +206,24 @@ test("on a phone nothing overflows and the sheet opens", async ({ page }) => {
   await page.getByRole("button", { name: "Mehr zeigen" }).click();
   await expect.poll(async () => (await desk.boundingBox())!.height).toBeGreaterThan(closed + 100);
 });
+
+test("another day brings other trains", async ({ page }) => {
+  await open(page);
+  const size = () => page.evaluate(() => (window as unknown as Probe).aftershock.view.traffic.drawn.length);
+  const before = await size();
+  await page.getByRole("combobox", { name: "Tag", exact: true }).selectOption("2026-09-20");
+  await expect.poll(size, { timeout: 30_000 * patience }).not.toBe(before);
+  await expect(page.locator('.numbers[data-draws="200"]')).toBeVisible({ timeout: 60_000 * patience });
+});
+
+test("with reduced motion the map jumps instead of flying", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page);
+  const before = await camera(page);
+  await page.locator(".rows li button").first().click();
+  await expect(page.locator(".card.train")).toBeVisible();
+  const first = await camera(page);
+  expect(first.scale).not.toBe(before.scale);
+  await page.waitForTimeout(700);
+  expect(await camera(page)).toEqual(first);
+});
