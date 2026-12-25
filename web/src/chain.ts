@@ -15,6 +15,7 @@ export interface ChainEntry {
 /** Entries run from the asked train back to the origin. */
 export function toChain(steps: TraceStep[], runOf: (node: number) => number): ChainEntry[] {
   const chain: ChainEntry[] = [];
+  let peak = 0;
   for (const step of steps) {
     const run = runOf(step.node);
     let entry = chain.at(-1);
@@ -28,7 +29,14 @@ export function toChain(steps: TraceStep[], runOf: (node: number) => number): Ch
     const unexplained = step.cause === "run" || step.cause === "timetable";
     if (unexplained && step.added >= 1 && step.added > (entry.jump?.minutes ?? 0)) {
       entry.jump = { node: step.node, minutes: step.added };
+      peak = step.delay;
     }
+  }
+  // The chain ends where the largest unexplained loss happened, not at the punctual event before it.
+  const origin = chain.at(-1);
+  if (origin?.jump && (origin.cause === "run" || origin.cause === "timetable")) {
+    origin.node = origin.jump.node;
+    origin.delay = peak;
   }
   return chain;
 }

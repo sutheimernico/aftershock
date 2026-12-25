@@ -46,6 +46,14 @@ describe("chain", () => {
   });
 });
 
+describe("origin of a chain", () => {
+  it("is the event with the largest unexplained loss, with the delay it had there", () => {
+    const step = (node: number, delay: number, added: number) => ({ node, cause: "run" as const, delay, added });
+    const [origin] = toChain([step(9, 6, 1), step(8, 5, 5), step(7, 0, 0)], () => 1);
+    expect([origin!.node, origin!.delay, origin!.jump!.minutes]).toEqual([8, 5, 5]);
+  });
+});
+
 describe("ensemble", () => {
   it("interpolates quantiles", () => {
     expect(quantile([0, 10], 0.25)).toBe(2.5);

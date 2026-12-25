@@ -142,9 +142,12 @@ test("the chain leads back to another train, step by step", async ({ page }) => 
   await page.getByRole("tab", { name: "Wo es überspringt" }).click();
   await page.locator(".jumps li button").first().click();
   const card = page.locator(".card.train");
-  const title = await card.getByRole("heading", { level: 2 }).textContent();
+  // By number, not by name: an S2 often turns into the next S2.
+  const chosen = () => page.evaluate(() => (window as unknown as Probe).aftershock.view.scene.train);
+  await expect(card).toBeVisible();
+  const before = await chosen();
   await card.locator(".chain .link").first().click();
-  await expect(card.getByRole("heading", { level: 2 })).not.toHaveText(title!);
+  await expect.poll(chosen).not.toBe(before);
 });
 
 test("tapping a station opens its card, and the line can be shown and moved", async ({ page }) => {
