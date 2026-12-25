@@ -33,7 +33,7 @@ STEP = {"tree": 2, "val": 2, "test": 3}  # every nth packed day, chosen by the c
 FOLDER = {"confirm": "test"}  # where the packed days of a set lie, if not under its own name
 # Errors in the engine or the fit that measurements revealed, with the commit that fixed them.
 FIXED = {
-    "9b28cf2": "headways were learned from departures only; found before any test score on a closure that never died out",
+    "9b28cf2": "headways were learned from departures only; found on a closure that never died out",
     "8ed21ba": "a train between two stops queued behind trains seen after it; found through the first test score",
 }
 KEEP = 4  # one in KEEP events is scored; chosen by position, not by outcome

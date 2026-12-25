@@ -48,11 +48,53 @@ scripts/    pipeline.sh runs everything from the raw files; gate.sh is the check
 web/        React for the panels, WebGL2 for the map, two or three workers for the random draws
 ```
 
-## Results so far
+## Results
 
-**The forecast is not evaluated yet.** The benchmark (`scripts/benchmark.py`, strict split by month, test days from
-September and October 2026) is written, but its simulation did not finish. There is no claim about accuracy, and none
-that the network beats a simpler method.
+Forecast of arrival delays, 100 simulated futures from five moments per day (07:00 to 20:00), using only what had happened by
+then. Trained on days up to July 2026, calibrated on August, tested on September and October. Baselines: the delay stays
+as it is, the usual delay of this train, and gradient boosting without the network. "Together" is the same boosting with
+the network forecast as extra input.
+
+**The first score of the test days** (14 days, 954,862 arrivals, commit 5fca919, `results/first_score/`):
+
+| Mean absolute error, minutes, at | 15 min | 30 min | 60 min | 120 min |
+|---|---|---|---|---|
+| network + boosting | **1.62** | **2.24** | **2.56** | **2.75** |
+| network alone | 1.84 | 2.48 | 2.80 | 2.98 |
+| boosting without network | 1.74 | 2.36 | 2.64 | 2.80 |
+| delay stays as it is | 1.90 | 2.59 | 2.91 | 3.07 |
+| usual delay of this train | 2.26 | 2.61 | 2.76 | 2.86 |
+
+The network alone lost to boosting everywhere. In long distance it was off by 12 minutes where "stays as it is" was off by 5.
+That outlier was a bug: a train between two stops queued behind trains that were seen after it. It was fixed with a regression test
+(8ed21ba), nothing else was changed, and 7 days that nobody had scored were frozen in
+`results/confirmation_days.json` before the next run (34c79e4).
+
+**Confirmation on those 7 fresh days** (481,856 arrivals, `results/confirmation.csv`). This is the number that counts:
+
+| Mean absolute error, minutes, at | 15 min | 30 min | 60 min | 120 min |
+|---|---|---|---|---|
+| network + boosting | **1.68** | **2.33** | **2.68** | **2.89** |
+| network alone | 1.76 | 2.44 | 2.83 | 3.06 |
+| boosting without network | 1.82 | 2.46 | 2.78 | 2.94 |
+| delay stays as it is | 1.98 | 2.68 | 3.05 | 3.23 |
+| usual delay of this train | 2.31 | 2.70 | 2.87 | 2.99 |
+| **Gain of the network over boosting alone** | 7.8 % | 5.5 % | 3.5 % | 2.0 % |
+
+- The gain is small and shrinks with the horizon. By pinball loss it is 8.1, 6.3, 4.5 and 2.9 %; the 95 % intervals over
+  resampled days exclude zero, but seven days are few.
+- **The network alone still loses to boosting at 60 and 120 minutes**, and at 120 minutes also to the usual delay of the train.
+- Pinball loss, network + boosting against boosting: 0.65/0.71, 0.89/0.95, 1.03/1.08, 1.12/1.15.
+- The 80 % range holds 83 to 84 % of arrivals (together) and 85 to 86 % (network alone), so it is slightly too wide.
+- Long distance (4.5, 5.6, 7.2, 8.9 minutes together; 4.7, 5.7, 7.4, 9.1 boosting) stays hard. Its 80 % range holds only 77 to 79 %.
+
+**The same 14 days after the fix** (`results/benchmark.csv`): 1.60, 2.22, 2.55, 2.74 together, 1.67, 2.33, 2.69, 2.91 alone. The
+bug was found through these days, so this is no longer an untouched test.
+
+Reproduce: `scripts/pipeline.sh`, or `scripts/benchmark.py simulate full` (about 14 minutes for all 37 days at 2.5 cores) and
+`scripts/benchmark.py score` (about 17 minutes). Setup, days and fixed errors: `results/benchmark_setup.json`.
+
+CASES
 
 | What | Measured | Command, file |
 |---|---|---|
