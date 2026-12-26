@@ -255,14 +255,14 @@ export interface Loaded {
   net: Uint8Array;
 }
 
-const DATA = "/data";
+const DATA = `${import.meta.env.BASE_URL}data`;
 
 export async function loadBase(onBytes: (n: number) => void): Promise<Loaded> {
   const [index, map, net, wasm] = await Promise.all([
     fetchUnpacked(`${DATA}/index.json.gz`, onBytes),
     fetchUnpacked(`${DATA}/map.bin.gz`, onBytes),
     fetchUnpacked(`${DATA}/net.bin.gz`, onBytes),
-    fetchUnpacked("/engine.wasm", onBytes),
+    fetchUnpacked(`${import.meta.env.BASE_URL}engine.wasm`, onBytes),
   ]);
   const parsed = JSON.parse(new TextDecoder().decode(index)) as Index;
   return {

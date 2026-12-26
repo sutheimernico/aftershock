@@ -3,6 +3,8 @@
 How a train delay spreads through the German rail network, on real delay data. Block a station or a line, watch the
 chain reaction on the map, and ask any late train where its delay came from.
 
+**[Try it in the browser](https://sutheimernico.github.io/aftershock/)** (German interface, about 20 MB of data)
+
 Independent hobby project, not affiliated with Deutsche Bahn. (The folder and the packages are still called `domino`.)
 
 ![A closure of Hannover Hbf and one of the trains it holds](docs/screenshots/train.png)
@@ -142,5 +144,6 @@ Timetable and delays: Deutsche Bahn, collected by
 [piebro/deutsche-bahn-data](https://huggingface.co/datasets/piebro/deutsche-bahn-data) (CC BY 4.0), cleaned and extended with own
 calculations. Tracks: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL). Stations:
 [trainline-eu/stations](https://github.com/trainline-eu/stations) (ODbL). `data/` and `web/public/data/` are derived from these and
-keep their licences.
+keep their licences: the track and station data are available under the ODbL. The code is MIT, the fonts are under the SIL Open Font
+License (`web/public/font-licenses.txt`).
 

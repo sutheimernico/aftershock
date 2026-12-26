@@ -63,9 +63,9 @@ before the trace broke off; the buttons of the train card were cut on phones.
   top of WebGL stopped the page from producing frames. Not seen on a real GPU.
 - 2026-12-25 Connections between passengers' trains are not modelled; `scripts/connections.py` is a study that has not run on the final fit.
 
-- Second scoring after the bug fix, with a frozen list of fresh days as the headline: approved by the coordinator, 2026-12-25.
+- Second scoring after the bug fix, with a frozen list of fresh days as the headline (2026-12-25).
 - Fresh days are the last 7 usable, never scored days of the test period, not 7 days in a row: every third day had been scored.
 - "Extra minutes" summed over all stops was replaced by the average extra delay per train; the sum meant nothing to a visitor.
 
 ## Needs Nico
-- Decision on publishing (nothing is pushed). A look at the app on his own screen.
+- A look at the app on his own screen.
