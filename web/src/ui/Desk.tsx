@@ -4,6 +4,7 @@ import type { Bands } from "../engine/ensemble";
 import { MINUTE, type Closure } from "../engine/session";
 import { amount, amountRange, clock as hhmm, clockRange, duration, exact, quarter } from "../format";
 import type { MapView } from "../map/mapview";
+import { gapOf } from "../gaps";
 import { lamp } from "../theme";
 import type { DayWorld } from "../world";
 import type { Mode, Result } from "./App";
@@ -125,6 +126,7 @@ export function Desk(props: Props) {
 }
 
 function RealDay({ world }: { world: DayWorld }) {
+  const gap = gapOf(world.info.day);
   return (
     <div className="real">
       <p>
@@ -134,6 +136,12 @@ function RealDay({ world }: { world: DayWorld }) {
         {exact(world.cancelled.all)} weitere fielen ganz aus und haben keine Lampe. {exact(world.cancelled.part)} fuhren nur einen Teil ihres
         Wegs.
       </p>
+      {gap && (
+        <p>
+          <b>Vor {hhmm(gap.until)} fehlen Meldungen.</b> Züge sehen dort pünktlich aus, ohne dass es jemand weiß. Wie es am Ende des Tages
+          nach Mitternacht ist, wissen wir nicht.
+        </p>
+      )}
       <ul className="legend">
         <li>
           <i style={{ background: lamp(0) }} /> unter 3 min zu spät

@@ -68,6 +68,25 @@ describe.each(index.days.map((d) => d.day))("%s", (day) => {
     expect(said).toContain(`${exact(world.runs - never)} Züge, so wie sie an diesem Tag gefahren sind`);
     expect(said).toContain(`${exact(never)} weitere fielen ganz aus`);
     expect(said).toContain(`${exact(partly)} fuhren nur einen Teil`);
+    // Hours in which the source reports nothing but "exactly on time".
+    const until = { "2026-09-20": "03:30", "2026-09-26": "04:00" }[day];
+    if (until) expect(said).toContain(`Vor ${until} fehlen Meldungen.`);
+    else expect(said).not.toContain("fehlen Meldungen");
+  });
+
+  it("does not call a train punctual in hours without reports", () => {
+    if (day !== "2026-09-20" && day !== "2026-09-26") return;
+    const { traffic } = view;
+    // A train that was over before 03:30 on both days.
+    const run = served.findIndex((s, r) => {
+      const [first, end] = traffic.nodes(r);
+      const delay = (n: number) => traffic.time(n) - traffic.plannedTime(n);
+      const all = Array.from({ length: end - first }, (_, i) => first + i);
+      return s.length > 1 && !isCut(r) && traffic.plannedTime(end - 1) < 210 && all.every((n) => delay(n) < 1);
+    });
+    expect(run).toBeGreaterThanOrEqual(0);
+    expect(card(run)).toContain("Keine Verspätung gemeldet. Um diese Zeit fehlen Meldungen.");
+    expect(card(run)).not.toContain("Den ganzen Weg pünktlich");
   });
 
   it("never calls a partly cancelled train punctual all the way, and says what was cancelled", () => {
@@ -85,6 +104,12 @@ describe.each(index.days.map((d) => d.day))("%s", (day) => {
     }
     expect(checked).toBe(120);
   }, 60_000);
+});
+
+describe("nights without reports", () => {
+  it("are named where the limits stand", () => {
+    expect(text(<Proof index={index} onClose={none} />)).toContain("In den Nächten auf den 20. und den 26. September fehlen Meldungen");
+  });
 });
 
 describe("the measured 43 %", () => {

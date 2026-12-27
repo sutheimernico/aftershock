@@ -59,6 +59,10 @@ export function Proof({ index, onClose }: { index: Index; onClose: () => void })
         </li>
         <li>Anschlüsse rechnet es nicht mit: Kein Zug wartet im Modell auf Umsteiger.</li>
         <li>Güterzüge fehlen, ebenso Züge ohne Livedaten.</li>
+        <li>
+          In den Nächten auf den 20. und den 26. September fehlen Meldungen, etwa von halb zwei bis vier. Züge sehen dort pünktlich aus,
+          ohne dass es jemand weiß. Ob auch in den Stunden nach Mitternacht am Ende dieser Tage Meldungen fehlen, wissen wir nicht.
+        </li>
       </ul>
       <h3>Woher die Daten kommen</h3>
       <p className="sources">

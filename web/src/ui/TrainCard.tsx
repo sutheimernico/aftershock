@@ -5,6 +5,7 @@ import type { Clock } from "../clock";
 import type { Bands } from "../engine/ensemble";
 import { NodeKind, type Closure } from "../engine/session";
 import { clock as hhmm } from "../format";
+import { gapOf } from "../gaps";
 import type { MapView } from "../map/mapview";
 import { lamp } from "../theme";
 import type { DayWorld } from "../world";
@@ -48,6 +49,8 @@ export function TrainCard({ run, event, world, view, clock, closure, bands, resu
   }, [traffic, world, run, event, closure, result]);
 
   const range = bands?.peak.get(run);
+  // Without reports "on time" is not an observation.
+  const isUnseen = traffic.plannedTime(traffic.nodes(run)[0]) < (gapOf(world.info.day)?.until ?? 0);
   const names = world.atlas.names;
   const where = names[traffic.placeOf(worst)]!;
   const cancelled = describeCancellation(world.cancellation(run), (stop) => world.stopName(run, stop));
@@ -65,7 +68,7 @@ export function TrainCard({ run, event, world, view, clock, closure, bands, resu
       <p className="late">
         <i style={{ background: lamp(value) }} />
         {value < 1 ? (
-          <span>{closure ? "Von der Sperrung nicht betroffen" : cancelled ? "Pünktlich, solange er fuhr" : "Den ganzen Weg pünktlich"}</span>
+          <span>{closure ? "Von der Sperrung nicht betroffen" : isUnseen ? "Keine Verspätung gemeldet. Um diese Zeit fehlen Meldungen." : cancelled ? "Pünktlich, solange er fuhr" : "Den ganzen Weg pünktlich"}</span>
         ) : (
           <span>
             {!isFixed && "höchstens "}

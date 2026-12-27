@@ -139,6 +139,11 @@ hours (`scripts/cases.py`, `results/cases.json`; the largest standstill of each 
 - 108,595 of 112,261 platform pairs are believed to be turnarounds; the data almost never says so directly.
 - Headways are only set where the data show no trains side by side, so queues are understated.
 - Trains of the previous day are missing after midnight.
+- **Two of the four days in the app have a reporting gap at night**: 20 September about 01:30 to 03:30, 26 September about 02:00 to
+  04:00. The source says "exactly on time" there instead of nothing (85 to 91 % of events in the worst half hour, 46 % is usual), so
+  trains look punctual without anyone knowing. The hours after midnight at the end of these days have too few trains to judge and
+  are unknown. The rule for usable days only looks at 05:00 to 22:59 and cannot see this. Most weekend nights in September and
+  October have such a gap. The benchmark (forecasts from 07:00 on) and the standstills (from 06:00 on) do not use these hours.
 - Under software rendering (SwiftShader) the page once froze after clicking a train. Fixed by drawing the text layer on the
   CPU there; the regression test is written, and passes on the GPU of the test laptop. The suite was not completed under software rendering.
 
