@@ -2,7 +2,7 @@ import { useEffect, useState, type Ref } from "react";
 import type { Clock } from "../clock";
 import type { Bands } from "../engine/ensemble";
 import { MINUTE, type Closure } from "../engine/session";
-import { amount, amountRange, clock as hhmm, clockRange, duration, quarter } from "../format";
+import { amount, amountRange, clock as hhmm, clockRange, duration, exact, quarter } from "../format";
 import type { MapView } from "../map/mapview";
 import { lamp } from "../theme";
 import type { DayWorld } from "../world";
@@ -128,7 +128,11 @@ function RealDay({ world }: { world: DayWorld }) {
   return (
     <div className="real">
       <p>
-        {amount(world.runs)} Züge, so wie sie an diesem Tag gefahren sind. Jede Lampe ist ein Zug.
+        {exact(world.runs - world.cancelled.all)} Züge, so wie sie an diesem Tag gefahren sind. Jede Lampe ist ein Zug.
+      </p>
+      <p>
+        {exact(world.cancelled.all)} weitere fielen ganz aus und haben keine Lampe. {exact(world.cancelled.part)} fuhren nur einen Teil ihres
+        Wegs.
       </p>
       <ul className="legend">
         <li>
@@ -222,7 +226,7 @@ function Trains({ world, hits, bands, train, onTrain }: RowsProps & { bands: Ban
             <button type="button" aria-pressed={h.run === train} onClick={() => onTrain(h.run, firstTime(world, h.first))}>
               <i style={{ background: lamp(h.peak) }} />
               <b>{world.runName(h.run)}</b>
-              <span>nach {world.destination(h.run)}</span>
+              <span>nach {world.goesTo(h.run)}</span>
               <em>{range && low !== high ? `+${low}–${high}` : `+${Math.round(h.peak)}`}</em>
             </button>
           </li>
@@ -252,7 +256,7 @@ function Jumps({ world, hits, train, onTrain }: RowsProps & { train: number | nu
           <button type="button" aria-pressed={h.run === train} onClick={() => onTrain(h.run, firstTime(world, h.first), h.first)}>
             <i className={h.cause} aria-hidden="true" />
             <b>
-              {world.runName(hits[h.parent]!.run)} → {world.runName(h.run)} nach {world.destination(h.run)}
+              {world.runName(hits[h.parent]!.run)} → {world.runName(h.run)} nach {world.goesTo(h.run)}
             </b>
             <span>
               {hhmm(firstTime(world, h.first))} {world.atlas.names[places[h.first]!]},{" "}

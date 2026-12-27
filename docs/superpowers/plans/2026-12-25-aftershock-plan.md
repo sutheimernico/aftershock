@@ -11,7 +11,8 @@
 
 ## Outcome (2026-12-25)
 Done: all tasks except the connections part of 4 (dropped: the data does not show them) and the ablations of 7. Deviations: a second
-scoring after a bug fix plus a confirmation on fresh days; case studies show that the what-if ranges are too narrow.
+scoring after a bug fix plus a confirmation on fresh days; case studies show that the forecast ranges are too narrow
+during closures (corrected 2026-12-27: this said "what-if ranges", which were not measured).
 Results: `README.md`. Open points: `PROJECT.md`.
 
 State review (screenshots at 1440 and 390 px, tour also at 820 px, each looked at; second look after the design review):

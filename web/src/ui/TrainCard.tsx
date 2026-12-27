@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { toChain, withoutPunctual, type ChainEntry } from "../chain";
+import { describeCancellation } from "../cancellations";
 import type { Clock } from "../clock";
 import type { Bands } from "../engine/ensemble";
 import { NodeKind, type Closure } from "../engine/session";
@@ -49,6 +50,7 @@ export function TrainCard({ run, event, world, view, clock, closure, bands, resu
   const range = bands?.peak.get(run);
   const names = world.atlas.names;
   const where = names[traffic.placeOf(worst)]!;
+  const cancelled = describeCancellation(world.cancellation(run), (stop) => world.stopName(run, stop));
   const shown = chain.slice(0, SHOWN);
   const hidden = chain.length - shown.length;
   return (
@@ -63,7 +65,7 @@ export function TrainCard({ run, event, world, view, clock, closure, bands, resu
       <p className="late">
         <i style={{ background: lamp(value) }} />
         {value < 1 ? (
-          <span>{closure ? "Von der Sperrung nicht betroffen" : "Den ganzen Weg pünktlich"}</span>
+          <span>{closure ? "Von der Sperrung nicht betroffen" : cancelled ? "Pünktlich, solange er fuhr" : "Den ganzen Weg pünktlich"}</span>
         ) : (
           <span>
             {!isFixed && "höchstens "}
@@ -77,6 +79,11 @@ export function TrainCard({ run, event, world, view, clock, closure, bands, resu
           </span>
         )}
       </p>
+      {cancelled && (
+        <p>
+          <b>{cancelled}</b> {closure ? "So war es am echten Tag, die Rechnung ändert daran nichts." : "Warum, steht nicht in den Daten."}
+        </p>
+      )}
       {value >= 1 && (
         <>
           <h3>

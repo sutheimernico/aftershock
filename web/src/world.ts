@@ -1,4 +1,5 @@
 /** The loaded network and day, with names and shapes, on top of the engine session. */
+import { cancellationOf, type Cancellation } from "./cancellations";
 import { fetchUnpacked, parsePack, type Pack } from "./engine/pack";
 import { MINUTE, NodeKind, NO_SECTION, Session } from "./engine/session";
 
@@ -200,6 +201,9 @@ export class DayWorld {
   readonly linkTo: Int32Array;
   readonly linkBelief: Uint8Array;
   readonly linkKind: Uint8Array;
+  private readonly stopFlags: Uint8Array;
+  /** Trains that did not run at all, and trains that ran only part of their way. */
+  readonly cancelled: { all: number; part: number };
 
   constructor(
     readonly info: DayInfo,
@@ -218,6 +222,19 @@ export class DayWorld {
     this.linkTo = pack.link_to as Int32Array;
     this.linkBelief = pack.link_belief as Uint8Array;
     this.linkKind = pack.link_kind as Uint8Array;
+    this.stopFlags = pack.stop_flags as Uint8Array;
+    const count = { none: 0, all: 0, part: 0 };
+    for (let run = 0; run < this.runs; run++) count[this.cancellation(run).kind]++;
+    this.cancelled = { all: count.all, part: count.part };
+  }
+
+  cancellation(run: number): Cancellation {
+    return cancellationOf(this.stopFlags.subarray(this.runFirst[run]!, this.runFirst[run + 1]!));
+  }
+
+  /** Name of a stop by its position in the run. */
+  stopName(run: number, stop: number): string {
+    return this.atlas.names[this.stopPlace[this.runFirst[run]! + stop]!]!;
   }
 
   /** "ICE 77", "RE1", "S5": what stands on the platform display. */
@@ -235,6 +252,12 @@ export class DayWorld {
 
   origin(run: number): string {
     return this.atlas.names[this.stopPlace[this.runFirst[run]!]!]!;
+  }
+
+  /** Where the train really went; `destination` is the end of its timetable. */
+  goesTo(run: number): string {
+    const c = this.cancellation(run);
+    return c.kind === "part" ? this.stopName(run, c.last) : this.destination(run);
   }
 
   destination(run: number): string {

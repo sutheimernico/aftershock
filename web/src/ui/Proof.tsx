@@ -178,13 +178,17 @@ function Cases({ studies }: { studies: CaseStudies }) {
       </p>
       <p>
         <b>
-          Die Spannen sind bei Sperrungen zu eng: Statt 80 % lagen nur {Math.round(direct.coverage80 * 100)} % der Ankünfte
+          Die Spannen der Vorhersage sind bei Sperrungen zu eng: Statt 80 % lagen nur {Math.round(direct.coverage80 * 100)} % der Ankünfte
           darin.{" "}
           {worseThanSaid > 0 &&
             (worseThanSaid === studies.cases.length
               ? "Und es kam in jedem Fall schlimmer als berechnet."
               : `In ${worseThanSaid} von ${studies.cases.length} Fällen kam es schlimmer als berechnet.`)}
         </b>
+      </p>
+      <p>
+        Die Spannen, die du bei einer Sperrung siehst, sind nicht geprüft. Sie rechnen mit weniger Zufall als die Vorhersage und
+        sind wohl noch enger.
       </p>
       <p>
         Züge durch den gesperrten Bahnhof: Das Modell liegt im Schnitt {one(direct.mae_told)} Minuten daneben. Lässt man die

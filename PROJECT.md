@@ -14,7 +14,8 @@ Spec: `docs/superpowers/specs/2026-12-25-aftershock-design.md` · Plan: `docs/su
 2026-12-25, afternoon: v1 complete on `feat/v1`, nothing pushed. Numbers with command and file: README, "Results".
 - Forecast scored on 14 test days, bug found through that score and fixed, scored again, then confirmed once on 7 fresh days. No
   model change is allowed after that; new findings go to the list below.
-- 12 real standstills replayed. The what-if ranges are too narrow there (43 % instead of 80 %).
+- 12 real standstills replayed. The ranges of the forecast are too narrow there (43 % instead of 80 %). The ranges the what-if
+  shows were never measured; until 2026-12-27 the README and the app wrongly gave the 43 % as theirs.
 - Code review and design review done by independent agents; findings fixed except the ones below.
 
 Open, most important first:

@@ -136,7 +136,7 @@ test("the train card follows the switch to the real day", async ({ page }) => {
     return Math.round(most);
   });
   const late = page.locator(".card.train .late");
-  if (worst < 1) await expect(late).toContainText("pünktlich");
+  if (worst < 1) await expect(late).toContainText(/pünktlich/i);
   else await expect(late).toContainText(`+${worst} min zu spät`);
 });
 

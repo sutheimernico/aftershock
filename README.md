@@ -110,8 +110,9 @@ hours (`scripts/cases.py`, `results/cases.json`; the largest standstill of each 
 | trains due at the station (1,312 arrivals) | 13.3 | 24.4 | 29.8 |
 | trains that never call there but were expected to be hit (286 arrivals, 9 days) | 16.1 | 22.6 | 25.8 |
 
-- **The what-if ranges are far too narrow: the 80 % range held only 43 % and 44 % of these arrivals.** Red Signal and Track
-  Record say so.
+- **Told about the closure, the 80 % range of the forecast held only 43 % and 44 % of these arrivals.**
+- The ranges Red Signal shows are different ones and were **not measured**. They vary only the inferred links and the use of slack,
+  not everyday randomness, so they are probably narrower still. Red Signal and Track Record say so.
 - In all 12 cases the trains due at the station came later than predicted.
 - For trains elsewhere, knowing about the closure made the forecast worse on 3 of 9 days, most of all at Stuttgart Nord (16.3 against
   5.8 minutes).
@@ -129,7 +130,10 @@ hours (`scripts/cases.py`, `results/cases.json`; the largest standstill of each 
 ## Limits
 
 - **Connections between trains are not modelled.** No train waits for passengers of another one.
-- What-if ranges cover the randomness the model knows, not its own errors; see the standstills above.
+- What-if ranges cover only which links exist and how much slack is used. They contain neither everyday randomness nor the
+  model's own errors, and nobody has measured how often they hold.
+- Cancelled trains stay cancelled in every rerun and have no lamp. The app counts them and says where a train ended early, but
+  the data gives no reason, and the model never cancels a train itself.
 - A closure diverts and cancels nothing. Freight trains and trains without live data are missing.
 - What-if results are model output, not proof of cause.
 - 108,595 of 112,261 platform pairs are believed to be turnarounds; the data almost never says so directly.

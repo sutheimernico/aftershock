@@ -20,6 +20,11 @@ export function amount(value: number): string {
   return NUMBER.format(rounded(value));
 }
 
+/** For what was counted on a real day; `amount` rounds because it words results of the model. */
+export function exact(value: number): string {
+  return NUMBER.format(value);
+}
+
 export function amountRange(range: Range): string {
   const [low, high] = [amount(range.low), amount(range.high)];
   return low === high ? `etwa ${low}` : `${low} bis ${high}`;

@@ -6,5 +6,5 @@ export default defineConfig({
   plugins: [react()],
   worker: { format: "es" },
   build: { target: "es2023" },
-  test: { include: ["src/**/*.test.ts"] },
+  test: { include: ["src/**/*.test.{ts,tsx}"] },
 });

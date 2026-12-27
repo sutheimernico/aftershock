@@ -15,11 +15,11 @@ import { TrainCard } from "./TrainCard";
 
 const DRAWS = 200;
 /** What people see first: the example from the project's headline. */
-function caution({ cases }: Loaded["index"]): string {
+export function caution({ cases }: Loaded["index"]): string {
   if (!cases) return "";
   const worse = cases.cases.filter((c) => (c.direct.mean_predicted ?? 0) < (c.direct.mean_delay ?? 0)).length;
   const often = worse === cases.cases.length ? "jedes Mal" : `${worse}-mal`;
-  return `Bei ${cases.cases.length} echten Sperrungen kam es ${often} schlimmer. Die Spannen sind zu eng.`;
+  return `Bei ${cases.cases.length} echten Sperrungen kam es ${often} schlimmer als vorhergesagt. Die Spannen hier sind nicht geprüft, wohl zu eng.`;
 }
 
 const EXAMPLE = { place: "Hannover Hbf", from: 8 * 60, until: 8 * 60 + 30 };
