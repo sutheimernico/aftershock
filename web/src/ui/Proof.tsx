@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { clock } from "../format";
+import { HELD } from "../held";
 import type { Benchmark, CaseStudies, Index } from "../world";
 
 const MODELS = [
@@ -191,8 +192,12 @@ function Cases({ studies }: { studies: CaseStudies }) {
         </b>
       </p>
       <p>
-        Die Spannen, die du bei einer Sperrung siehst, sind nicht geprüft. Sie rechnen mit weniger Zufall als die Vorhersage und
-        sind wohl noch enger.
+        <b>
+          Die Spannen, die du bei einer Sperrung siehst, sind durchgefallen: Von den Zügen lagen im November nur {HELD.trains[0]} % und im Juli
+          nur {HELD.trains[1]} % darin, 80 % sollten es sein.
+        </b>{" "}
+        Die Zahl der Züge lag bei höchstens {HELD.number} % der {HELD.standstills} Stillstände in ihrer Spanne, die Minuten bei höchstens{" "}
+        {HELD.minutes} %. Nimm die Zahlen als grobe Richtung.
       </p>
       <p>
         Züge durch den gesperrten Bahnhof: Das Modell liegt im Schnitt {one(direct.mae_told)} Minuten daneben. Lässt man die

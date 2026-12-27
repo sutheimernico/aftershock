@@ -111,8 +111,11 @@ hours (`scripts/cases.py`, `results/cases.json`; the largest standstill of each 
 | trains that never call there but were expected to be hit (286 arrivals, 9 days) | 16.1 | 22.6 | 25.8 |
 
 - **Told about the closure, the 80 % range of the forecast held only 43 % and 44 % of these arrivals.**
-- The ranges Red Signal shows are different ones and were **not measured**. They vary only the inferred links and the use of slack,
-  not everyday randomness, so they are probably narrower still. Red Signal and Track Record say so.
+- **The ranges Red Signal shows are different ones, and they do not hold.** They vary only the inferred links and the use of slack.
+  Checked on 128 other standstills (83 in November, 45 in July 2026, days nothing was fitted on), they held 7.3 % and 10.9 % of
+  the trains instead of 80 %, the number of trains in 1.2 % and 0 % of the standstills, the average minutes in 2.4 % and 4.4 %.
+  Red Signal and Track Record say so. Method: `docs/superpowers/specs/2026-12-27-honest-ranges.md`; figures:
+  `results/ranges_proof.json`, `engine_draws`. The code for this check and wider ranges come with the next version.
 - In all 12 cases the trains due at the station came later than predicted.
 - For trains elsewhere, knowing about the closure made the forecast worse on 3 of 9 days, most of all at Stuttgart Nord (16.3 against
   5.8 minutes).
@@ -131,7 +134,7 @@ hours (`scripts/cases.py`, `results/cases.json`; the largest standstill of each 
 
 - **Connections between trains are not modelled.** No train waits for passengers of another one.
 - What-if ranges cover only which links exist and how much slack is used. They contain neither everyday randomness nor the
-  model's own errors, and nobody has measured how often they hold.
+  model's own errors, and hold only about one train in ten.
 - Cancelled trains stay cancelled in every rerun and have no lamp. The app counts them and says where a train ended early, but
   the data gives no reason, and the model never cancels a train itself.
 - A closure diverts and cancels nothing. Freight trains and trains without live data are missing.
@@ -139,7 +142,7 @@ hours (`scripts/cases.py`, `results/cases.json`; the largest standstill of each 
 - 108,595 of 112,261 platform pairs are believed to be turnarounds; the data almost never says so directly.
 - Headways are only set where the data show no trains side by side, so queues are understated.
 - Trains of the previous day are missing after midnight.
-- **Two of the four days in the app have a reporting gap at night**: 20 September about 01:30 to 03:30, 26 September about 02:00 to
+- **Two of the four days in the app have a reporting gap at night**: 20 September about 01:30 to 04:00, 26 September about 02:00 to
   04:00. The source says "exactly on time" there instead of nothing (85 to 91 % of events in the worst half hour, 46 % is usual), so
   trains look punctual without anyone knowing. The hours after midnight at the end of these days have too few trains to judge and
   are unknown. The rule for usable days only looks at 05:00 to 22:59 and cannot see this. Most weekend nights in September and

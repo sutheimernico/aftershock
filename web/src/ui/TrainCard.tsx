@@ -76,7 +76,7 @@ export function TrainCard({ run, event, world, view, clock, closure, bands, resu
             {closure && !isFixed && range && Math.round(range.low) !== Math.round(range.high) && (
               <small>
                 {" "}
-                meist {Math.round(range.low)} bis {Math.round(range.high)}
+                gerechnet {Math.round(range.low)} bis {Math.round(range.high)}, das stimmte aber nur bei etwa jedem zehnten Zug
               </small>
             )}
           </span>

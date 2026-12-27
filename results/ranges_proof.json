@@ -1,0 +1,247 @@
+{
+ "passed": {
+  "trains": false,
+  "hit": true,
+  "typical": true
+ },
+ "november": {
+  "is_enough": true,
+  "passed": {
+   "trains": false,
+   "hit": true,
+   "typical": true
+  },
+  "main": {
+   "days": 30,
+   "closures": 83,
+   "trains": 647,
+   "trains_lost_in_a_hole": 0,
+   "coverage80_if_lost_ones_missed": 0.728,
+   "cancelled_share_of_listed": 0.114,
+   "coverage80": 0.728,
+   "interval95": [
+    0.67,
+    0.786
+   ],
+   "above": 0.133,
+   "below": 0.139,
+   "groups": {
+    "passed_on": {
+     "trains": 165,
+     "coverage80": 0.879
+    },
+    "direct": {
+     "trains": 482,
+     "coverage80": 0.676
+    }
+   },
+   "coverage_per_closure": {
+    "0.1": 0.375,
+    "0.25": 0.647,
+    "0.5": 0.818
+   },
+   "median_width": 33.0,
+   "loss": 3.422,
+   "engine_draws": {
+    "coverage80": 0.073,
+    "median_width": 0.0,
+    "loss": 7.361
+   },
+   "without_engine": {
+    "coverage80": 0.788,
+    "median_width": 33.3,
+    "loss": 3.507
+   },
+   "mean_observed": 22.5,
+   "mean_central": 21.8,
+   "hit": {
+    "closures": 83,
+    "coverage80": 0.867,
+    "above": 0.072,
+    "engine_draws": 0.012
+   },
+   "typical": {
+    "closures": 83,
+    "coverage80": 0.723,
+    "above": 0.169,
+    "engine_draws": 0.024
+   }
+  },
+  "wide": {
+   "days": 30,
+   "closures": 86,
+   "trains": 676,
+   "trains_lost_in_a_hole": 0,
+   "coverage80_if_lost_ones_missed": 0.731,
+   "cancelled_share_of_listed": 0.157,
+   "coverage80": 0.731,
+   "interval95": [
+    0.672,
+    0.786
+   ],
+   "above": 0.142,
+   "below": 0.127,
+   "groups": {
+    "passed_on": {
+     "trains": 186,
+     "coverage80": 0.887
+    },
+    "direct": {
+     "trains": 490,
+     "coverage80": 0.671
+    }
+   },
+   "coverage_per_closure": {
+    "0.1": 0.375,
+    "0.25": 0.632,
+    "0.5": 0.818
+   },
+   "median_width": 33.2,
+   "loss": 3.251,
+   "engine_draws": {
+    "coverage80": 0.084,
+    "median_width": 0.0,
+    "loss": 6.959
+   },
+   "without_engine": {
+    "coverage80": 0.78,
+    "median_width": 33.3,
+    "loss": 3.395
+   },
+   "mean_observed": 22.5,
+   "mean_central": 20.9,
+   "hit": {
+    "closures": 86,
+    "coverage80": 0.849,
+    "above": 0.058,
+    "engine_draws": 0.012
+   },
+   "typical": {
+    "closures": 86,
+    "coverage80": 0.721,
+    "above": 0.163,
+    "engine_draws": 0.035
+   }
+  }
+ },
+ "july": {
+  "is_enough": true,
+  "passed": {
+   "trains": true,
+   "hit": true,
+   "typical": true
+  },
+  "main": {
+   "days": 15,
+   "closures": 45,
+   "trains": 405,
+   "trains_lost_in_a_hole": 0,
+   "coverage80_if_lost_ones_missed": 0.83,
+   "cancelled_share_of_listed": 0.142,
+   "coverage80": 0.83,
+   "interval95": [
+    0.786,
+    0.864
+   ],
+   "above": 0.067,
+   "below": 0.104,
+   "groups": {
+    "passed_on": {
+     "trains": 155,
+     "coverage80": 0.961
+    },
+    "direct": {
+     "trains": 250,
+     "coverage80": 0.748
+    }
+   },
+   "coverage_per_closure": {
+    "0.1": 0.455,
+    "0.25": 0.688,
+    "0.5": 0.846
+   },
+   "median_width": 30.6,
+   "loss": 2.096,
+   "engine_draws": {
+    "coverage80": 0.109,
+    "median_width": 0.0,
+    "loss": 4.909
+   },
+   "without_engine": {
+    "coverage80": 0.896,
+    "median_width": 31.1,
+    "loss": 2.021
+   },
+   "mean_observed": 14.2,
+   "mean_central": 15.0,
+   "hit": {
+    "closures": 45,
+    "coverage80": 0.756,
+    "above": 0.111,
+    "engine_draws": 0.0
+   },
+   "typical": {
+    "closures": 45,
+    "coverage80": 0.8,
+    "above": 0.067,
+    "engine_draws": 0.044
+   }
+  },
+  "wide": {
+   "days": 15,
+   "closures": 45,
+   "trains": 549,
+   "trains_lost_in_a_hole": 0,
+   "coverage80_if_lost_ones_missed": 0.849,
+   "cancelled_share_of_listed": 0.254,
+   "coverage80": 0.849,
+   "interval95": [
+    0.814,
+    0.877
+   ],
+   "above": 0.073,
+   "below": 0.078,
+   "groups": {
+    "passed_on": {
+     "trains": 252,
+     "coverage80": 0.96
+    },
+    "direct": {
+     "trains": 297,
+     "coverage80": 0.754
+    }
+   },
+   "coverage_per_closure": {
+    "0.1": 0.5,
+    "0.25": 0.727,
+    "0.5": 0.88
+   },
+   "median_width": 32.7,
+   "loss": 2.217,
+   "engine_draws": {
+    "coverage80": 0.089,
+    "median_width": 0.0,
+    "loss": 5.518
+   },
+   "without_engine": {
+    "coverage80": 0.871,
+    "median_width": 33.1,
+    "loss": 2.235
+   },
+   "mean_observed": 16.4,
+   "mean_central": 17.9,
+   "hit": {
+    "closures": 45,
+    "coverage80": 0.8,
+    "above": 0.089,
+    "engine_draws": 0.0
+   },
+   "typical": {
+    "closures": 45,
+    "coverage80": 0.889,
+    "above": 0.044,
+    "engine_draws": 0.022
+   }
+  }
+ }
+}

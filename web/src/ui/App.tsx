@@ -3,6 +3,7 @@ import { Clock } from "../clock";
 import { Ensemble, type Bands } from "../engine/ensemble";
 import type { Closure, RunHit, Wave } from "../engine/session";
 import { shortDate } from "../format";
+import { HELD } from "../held";
 import { lamp } from "../theme";
 import { MapView, type Pick } from "../map/mapview";
 import { loadBase, loadDay, type DayWorld, type Loaded } from "../world";
@@ -15,11 +16,8 @@ import { TrainCard } from "./TrainCard";
 
 const DRAWS = 200;
 /** What people see first: the example from the project's headline. */
-export function caution({ cases }: Loaded["index"]): string {
-  if (!cases) return "";
-  const worse = cases.cases.filter((c) => (c.direct.mean_predicted ?? 0) < (c.direct.mean_delay ?? 0)).length;
-  const often = worse === cases.cases.length ? "jedes Mal" : `${worse}-mal`;
-  return `Bei ${cases.cases.length} echten Sperrungen kam es ${often} schlimmer als vorhergesagt. Die Spannen hier sind nicht geprüft, wohl zu eng.`;
+export function caution(): string {
+  return `Geprüft an ${HELD.standstills} echten Stillständen: Nur etwa jeder zehnte Zug lag in seiner Spanne. Zahl und Minuten hier oben lagen fast nie in ihrer.`;
 }
 
 const EXAMPLE = { place: "Hannover Hbf", from: 8 * 60, until: 8 * 60 + 30 };
@@ -340,7 +338,7 @@ function Panel({ base, opened, loadingDay, onDay, onFailure }: PanelProps) {
         result={result}
         bands={currentBands}
         train={train}
-        caution={caution(base.index)}
+        caution={caution()}
         onClosure={setClosure}
         onMode={setMode}
         onTrain={showTrain}

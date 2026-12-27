@@ -4,7 +4,7 @@
  * Minutes since midnight.
  */
 const GAPS: Record<string, { from: number; until: number }> = {
-  "2026-09-20": { from: 90, until: 210 },
+  "2026-09-20": { from: 90, until: 240 },
   "2026-09-26": { from: 120, until: 240 },
 };
 

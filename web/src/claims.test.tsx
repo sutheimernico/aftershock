@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { Clock } from "./clock";
 import { parsePack, type Pack } from "./engine/pack";
 import { Session } from "./engine/session";
+import { HELD } from "./held";
 import type { MapView } from "./map/mapview";
 import { Traffic } from "./map/traffic";
 import { caution } from "./ui/App";
@@ -69,7 +70,7 @@ describe.each(index.days.map((d) => d.day))("%s", (day) => {
     expect(said).toContain(`${exact(never)} weitere fielen ganz aus`);
     expect(said).toContain(`${exact(partly)} fuhren nur einen Teil`);
     // Hours in which the source reports nothing but "exactly on time".
-    const until = { "2026-09-20": "03:30", "2026-09-26": "04:00" }[day];
+    const until = { "2026-09-20": "04:00", "2026-09-26": "04:00" }[day];
     if (until) expect(said).toContain(`Vor ${until} fehlen Meldungen.`);
     else expect(said).not.toContain("fehlen Meldungen");
   });
@@ -112,16 +113,25 @@ describe("nights without reports", () => {
   });
 });
 
-describe("the measured 43 %", () => {
-  it("belongs to the forecast; the ranges of the what-if are called unmeasured", () => {
+describe("the ranges", () => {
+  const proof = JSON.parse(readFileSync(new URL("../../results/ranges_proof.json", import.meta.url), "utf8"));
+  const sets = [proof.november.main, proof.july.main];
+  const percent = (share: number) => Math.round(share * 100);
+  it("carry the measured shares", () => {
+    expect(HELD.standstills).toBe(sets[0].closures + sets[1].closures);
+    expect(HELD.trains).toEqual(sets.map((s) => percent(s.engine_draws.coverage80)));
+    expect(HELD.number).toBe(Math.max(...sets.map((s) => percent(s.hit.engine_draws))));
+    expect(HELD.minutes).toBe(Math.max(...sets.map((s) => percent(s.typical.engine_draws))));
+  });
+  it("of the forecast and of the what-if are told apart, both with their share", () => {
     const said = text(<Proof index={index} onClose={none} />);
     expect(said).toContain("Spannen der Vorhersage");
     expect(said).toContain("43 %");
-    expect(said).toContain("Die Spannen, die du bei einer Sperrung siehst, sind nicht geprüft");
-    expect(said).not.toContain("Die Spannen sind bei Sperrungen zu eng");
+    expect(said).toContain("lagen im November nur 7 % und im Juli nur 11 % darin");
+    expect(said).not.toContain("nicht geprüft");
   });
-  it("is not claimed next to the results either", () => {
-    expect(caution(index)).toContain("nicht geprüft");
-    expect(caution(index)).not.toContain("sind zu eng");
+  it("say next to the results how rarely they held", () => {
+    expect(caution()).toContain("Nur etwa jeder zehnte Zug lag in seiner Spanne");
+    expect(caution()).not.toContain("nicht geprüft");
   });
 });
